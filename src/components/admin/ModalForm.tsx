@@ -3,7 +3,7 @@ import { useState, useEffect } from "react";
 interface FieldConfig {
   key: string;
   label: string;
-  type: "text" | "email" | "number" | "textarea" | "select";
+  type: "text" | "email" | "number" | "textarea" | "select" | "date"; // Đã thêm "date"
   placeholder?: string;
   required?: boolean;
   options?: { value: string | number; label: string }[];
@@ -58,8 +58,6 @@ export default function AdminModalForm({
 
   return (
     <div className="fixed inset-0 bg-gray-900/70 flex items-center justify-center z-50 p-4">
-      {" "}
-      {/* ← Đổi ở đây */}
       <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-6 py-5 border-b border-gray-200 bg-gray-50">
@@ -85,7 +83,7 @@ export default function AdminModalForm({
                   placeholder={field.placeholder}
                   required={field.required}
                   rows={4}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500 resize-y"
                 />
               ) : field.type === "select" ? (
                 <select
@@ -101,7 +99,18 @@ export default function AdminModalForm({
                     </option>
                   ))}
                 </select>
+              ) : field.type === "date" ? (
+                <input
+                  type="date"
+                  value={
+                    formData[field.key] ? formData[field.key].split("T")[0] : ""
+                  }
+                  onChange={(e) => handleChange(field.key, e.target.value)}
+                  required={field.required}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
               ) : (
+                // Input mặc định (text, email, number...)
                 <input
                   type={field.type}
                   value={formData[field.key] || ""}

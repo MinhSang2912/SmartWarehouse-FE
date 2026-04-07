@@ -9,20 +9,28 @@ export default function WarehouseManagement() {
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const fetchWarehouses = async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await warehouseApi.getWarehouses();
-      const mapped = res.map((w: any) => ({
+      const rawData = res.data || res;
+
+      const mapped = rawData.map((w: any, index: number) => ({
+        index: index + 1, // ← Thêm cột STT
         id: w.id,
-        name: w.name,
-        address: w.address,
-        maxStock: w.maxStock,
+        name: w.name || "Không có tên",
+        address: w.address || "Không có địa chỉ",
+        dicription: w.description || "Không có mô tả",
+        maxStock: w.maxStock || 0,
       }));
+
       setWarehouses(mapped);
     } catch (err: any) {
       setError(err.response?.data?.message || "Lỗi tải kho hàng");
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -42,24 +50,59 @@ export default function WarehouseManagement() {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = async (data: any) => {
+  const handleDelete = async (row: any) => {
+    if (!window.confirm(`Bạn có chắc muốn xóa kho hàng "${row.name}" không?`)) {
+      return;
+    }
+
     try {
-      if (editingItem) {
-        console.log("Cập nhật kho hàng:", data);
-        // await warehouseApi.updateWarehouse(editingItem.id, data);
-      } else {
-        console.log("Thêm kho hàng:", data);
-        // await warehouseApi.createWarehouse(data);
-      }
+      await warehouseApi.deleteWarehouse(row.id);
+      alert("Xóa thành công!");
       fetchWarehouses();
-    } catch (err) {
-      alert("Có lỗi khi lưu kho hàng");
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Xóa thất bại!");
+    }
+  };
+
+  const handleSubmit = async (data: any) => {
+    setSubmitting(true);
+    try {
+      const payload = {
+        name: data.name?.trim(),
+        address: data.address?.trim(),
+
+        maxStock: Number(data.maxStock) || 0,
+      };
+
+      if (editingItem?.id) {
+        await warehouseApi.updateWarehouse(editingItem.id, payload);
+        alert("Cập nhật thành công!");
+      } else {
+        if (!payload.name) {
+          alert("Vui lòng nhập tên kho hàng!");
+          setSubmitting(false);
+          return;
+        }
+        await warehouseApi.createWarehouse(payload);
+        alert("Thêm thành công!");
+      }
+
+      setIsModalOpen(false);
+      fetchWarehouses();
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Lỗi khi lưu kho hàng!");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-semibold text-gray-800">
+          Quản lý kho hàng
+        </h2>
+
         <div className="flex gap-3">
           <button
             onClick={fetchWarehouses}
@@ -68,6 +111,7 @@ export default function WarehouseManagement() {
           >
             ↻ Làm mới
           </button>
+
           <button
             onClick={handleAdd}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
@@ -79,16 +123,18 @@ export default function WarehouseManagement() {
 
       <DataTable
         columns={[
+          { key: "index", label: "STT" },
           { key: "id", label: "ID" },
           { key: "name", label: "Tên kho" },
           { key: "address", label: "Địa chỉ" },
+          { key: "dicription", label: "Mô tả" },
           { key: "maxStock", label: "Sức chứa tối đa" },
         ]}
         data={warehouses}
         loading={loading}
         error={error}
         onEdit={handleEdit}
-        onDelete={(row) => console.log("Delete warehouse", row)}
+        onDelete={handleDelete} // ← Đã kết nối xóa
       />
 
       <AdminModalForm
@@ -112,6 +158,7 @@ export default function WarehouseManagement() {
         ]}
         initialData={editingItem || {}}
         onSubmit={handleSubmit}
+        submitLabel={submitting ? "Đang lưu..." : "Lưu"}
       />
     </div>
   );

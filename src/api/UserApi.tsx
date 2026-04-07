@@ -10,7 +10,7 @@ export const userApi = {
     return res.data;
   },
   updateUser: async (id: number, data: any) => {
-    const res = await axiosClient.put(`/users/${id}`, data);
+    const res = await axiosClient.patch(`/users/${id}`, data);
     return res.data;
   },
   deleteUser: async (id: number) => {

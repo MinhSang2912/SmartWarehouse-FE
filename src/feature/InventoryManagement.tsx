@@ -9,20 +9,26 @@ export default function InventoryManagement() {
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   const fetchInventory = async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await inventoryApi.getInventories();
-      const mapped = res.map((item: any, index: number) => ({
+      const rawData = res.data || res;
+
+      const mapped = rawData.map((item: any, index: number) => ({
         index: index + 1,
-        productName: item.product,
-        warehouseName: item.warehouse,
+        product: item.product,
+        warehouse: item.warehouse,
         quantity: item.quantity,
       }));
+
       setInventory(mapped);
     } catch (err: any) {
       setError(err.response?.data?.message || "Lỗi tải tồn kho");
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -32,34 +38,67 @@ export default function InventoryManagement() {
     fetchInventory();
   }, []);
 
-  //   const handleAdd = () => {
-  //     setEditingItem(null);
-  //     setIsModalOpen(true);
-  //   };
+  const handleAdd = () => {
+    setEditingItem(null);
+    setIsModalOpen(true);
+  };
 
   const handleEdit = (row: any) => {
     setEditingItem(row);
     setIsModalOpen(true);
   };
 
-  const handleSubmit = async (data: any) => {
+  const handleDelete = async (row: any) => {
+    if (
+      !window.confirm(
+        `Bạn có chắc muốn xóa tồn kho của sản phẩm "${row.productName}" không?`,
+      )
+    ) {
+      return;
+    }
+
     try {
-      if (editingItem) {
-        console.log("Cập nhật tồn kho:", data);
-        // await inventoryApi.updateInventory(editingItem.id, data);
-      } else {
-        console.log("Thêm tồn kho:", data);
-        // await inventoryApi.createInventory(data);
-      }
+      await inventoryApi.deleteInventory(row.id);
+      alert("Xóa thành công!");
       fetchInventory();
-    } catch (err) {
-      alert("Có lỗi khi lưu tồn kho");
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Xóa thất bại!");
+    }
+  };
+
+  const handleSubmit = async (data: any) => {
+    setSubmitting(true);
+    try {
+      const payload = {
+        product: data.product,
+        warehouse: data.warehouse,
+        currentStock: Number(data.currentStock) || 0,
+      };
+
+      if (editingItem?.id) {
+        await inventoryApi.updateInventory(editingItem.id, payload);
+        alert("Cập nhật tồn kho thành công!");
+      } else {
+        await inventoryApi.createInventory(payload);
+        alert("Thêm tồn kho thành công!");
+      }
+
+      setIsModalOpen(false);
+      fetchInventory();
+    } catch (err: any) {
+      alert(err.response?.data?.message || "Lỗi khi lưu tồn kho!");
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-semibold text-gray-800">
+          Quản lý tồn kho
+        </h2>
+
         <div className="flex gap-3">
           <button
             onClick={fetchInventory}
@@ -68,27 +107,28 @@ export default function InventoryManagement() {
           >
             ↻ Làm mới
           </button>
-          {/* <button
+
+          <button
             onClick={handleAdd}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
           >
             + Cập nhật tồn kho
-          </button> */}
+          </button>
         </div>
       </div>
 
       <DataTable
         columns={[
           { key: "index", label: "STT" },
-          { key: "productName", label: "Tên sản phẩm" },
-          { key: "warehouseName", label: "Kho hàng" },
+          { key: "product", label: "Tên sản phẩm" },
+          { key: "warehouse", label: "Kho hàng" },
           { key: "quantity", label: "Tồn hiện tại" },
         ]}
         data={inventory}
         loading={loading}
         error={error}
         onEdit={handleEdit}
-        onDelete={(row) => console.log("Delete inventory", row)}
+        onDelete={handleDelete} // ← Đã kết nối xóa
       />
 
       <AdminModalForm
@@ -124,6 +164,7 @@ export default function InventoryManagement() {
         ]}
         initialData={editingItem || {}}
         onSubmit={handleSubmit}
+        submitLabel={submitting ? "Đang lưu..." : "Lưu"}
       />
     </div>
   );

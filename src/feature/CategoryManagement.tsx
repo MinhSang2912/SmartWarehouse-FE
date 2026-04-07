@@ -9,19 +9,27 @@ export default function CategoryManagement() {
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const fetchCategories = async () => {
     setLoading(true);
+    setError(null);
     try {
       const res = await categoryApi.getCategories();
-      const mapped = res.map((c: any) => ({
+      const rawData = res.data || res; // hỗ trợ cả axios và fetch
+
+      const mapped = rawData.map((c: any, index: number) => ({
+        index: index + 1,
         id: c.id,
-        name: c.name,
+        name: c.name || "Không có tên",
         description: c.description || "Không có mô tả",
       }));
+
       setCategories(mapped);
     } catch (err: any) {
       setError(err.response?.data?.message || "Lỗi tải danh mục");
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -41,24 +49,72 @@ export default function CategoryManagement() {
     setIsModalOpen(true);
   };
 
-  const handleSubmit = async (data: any) => {
+  const handleDelete = async (row: any) => {
+    if (
+      !window.confirm(`Bạn có chắc chắn muốn xóa danh mục ${row.name} không?`)
+    ) {
+      return;
+    }
+
+    setDeletingId(row.id);
     try {
-      if (editingItem) {
-        // await categoryApi.updateCategory(editingItem.id, data);
-        console.log("Cập nhật danh mục:", data);
+      await categoryApi.deleteCategory(row.id);
+      alert("✅ Xóa danh mục thành công!");
+      fetchCategories(); // Refresh danh sách
+    } catch (err: any) {
+      console.error(err);
+      const msg = err.response?.data?.message || "Không thể xóa danh mục này!";
+      alert(msg);
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
+  const handleSubmit = async (data: any) => {
+    setSubmitting(true);
+    try {
+      const payload = {
+        name: data.name?.trim(),
+        description: data.description?.trim() || null,
+      };
+
+      if (editingItem?.id) {
+        // Cập nhật danh mục
+        await categoryApi.updateCategory(editingItem.id, payload);
+        alert("✅ Cập nhật danh mục thành công!");
       } else {
-        // await categoryApi.createCategory(data);
-        console.log("Thêm danh mục:", data);
+        // Thêm danh mục mới
+        if (!payload.name) {
+          alert("Vui lòng nhập tên danh mục!");
+          setSubmitting(false);
+          return;
+        }
+        await categoryApi.createCategory(payload);
+        alert("✅ Thêm danh mục thành công!");
       }
-      fetchCategories();
-    } catch (err) {
-      alert("Lỗi khi lưu danh mục");
+
+      setIsModalOpen(false);
+      fetchCategories(); // Refresh danh sách
+    } catch (err: any) {
+      console.error(err);
+      const msg =
+        err.response?.data?.message ||
+        err.response?.data?.title ||
+        "Lỗi khi lưu danh mục";
+      alert(msg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <div>
+      {/* Header */}
       <div className="flex justify-between items-center mb-6">
+        <h2 className="text-2xl font-semibold text-gray-800">
+          Quản lý danh mục
+        </h2>
+
         <div className="flex gap-3">
           <button
             onClick={fetchCategories}
@@ -67,6 +123,7 @@ export default function CategoryManagement() {
           >
             ↻ Làm mới
           </button>
+
           <button
             onClick={handleAdd}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
@@ -78,6 +135,7 @@ export default function CategoryManagement() {
 
       <DataTable
         columns={[
+          { key: "index", label: "STT" },
           { key: "id", label: "ID" },
           { key: "name", label: "Tên danh mục" },
           { key: "description", label: "Mô tả" },
@@ -86,7 +144,7 @@ export default function CategoryManagement() {
         loading={loading}
         error={error}
         onEdit={handleEdit}
-        onDelete={(row) => console.log("Delete category", row)}
+        onDelete={handleDelete}
       />
 
       <AdminModalForm
@@ -95,10 +153,16 @@ export default function CategoryManagement() {
         title={editingItem ? "Chỉnh sửa danh mục" : "Thêm danh mục mới"}
         fields={[
           { key: "name", label: "Tên danh mục", type: "text", required: true },
-          { key: "description", label: "Mô tả", type: "textarea" },
+          {
+            key: "description",
+            label: "Mô tả",
+            type: "textarea",
+            required: false,
+          },
         ]}
         initialData={editingItem || {}}
         onSubmit={handleSubmit}
+        submitLabel={submitting ? "Đang lưu..." : "Lưu"}
       />
     </div>
   );
