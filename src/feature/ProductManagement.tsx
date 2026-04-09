@@ -1,5 +1,6 @@
+// ProductManagement.tsx
 import { useState, useEffect } from "react";
-import DataTable from "../components/admin/DataTable";
+import ProductDetailModal from "../components/admin/ProductDetailModal"; // ← Modal xem chi tiết
 import AdminModalForm from "../components/admin/ModalForm";
 import { productApi } from "../api/ProductApi";
 import { categoryApi } from "../api/CategoryApi";
@@ -12,6 +13,12 @@ export default function ProductManagement() {
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Modal xem chi tiết
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+
+  // Modal thêm / sửa (giữ nguyên từ code cũ)
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -26,19 +33,21 @@ export default function ProductManagement() {
       const mapped = rawData.map((p: any, index: number) => ({
         index: index + 1,
         id: p.id,
-        sku: p.sku || "N/A",
-        name: p.name || "Không có tên",
-        describe: p.describe || "Không có mô tả",
-        category: p.category || "Chưa phân loại",
-        minThreshold: p.minThreshold || p.MinThreshold || p.MinThread || 0,
+        sku: p.sku || "Không có",
+        name: p.name || "Không có",
+        description: p.description || "Không có",
+        category: p.category || "Không có",
+        minThreshold: p.minThreshold || 0,
         unit: p.unit || "Cái",
         price: p.price || 0,
         supplier: p.supplier || p.supllier || "Không có",
+        status: p.isActive ? "Hoạt động" : "Không hoạt động",
+        isActive: p.isActive,
       }));
 
       setProducts(mapped);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Lỗi tải sản phẩm");
+      setError("❌ " + (err.response?.data?.message || "Lỗi tải sản phẩm"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -48,20 +57,18 @@ export default function ProductManagement() {
   const fetchCategories = async () => {
     try {
       const res = await categoryApi.getCategories();
-      const rawData = res.data || res;
-      setCategories(rawData);
+      setCategories(res.data || res);
     } catch (err) {
-      console.error("Lỗi tải danh mục:", err);
+      console.error("❌ Lỗi tải danh mục:", err);
     }
   };
 
   const fetchSuppliers = async () => {
     try {
       const res = await supplierApi.getSuppliers();
-      const rawData = res.data || res;
-      setSuppliers(rawData);
+      setSuppliers(res.data || res);
     } catch (err) {
-      console.error("Lỗi tải nhà cung cấp:", err);
+      console.error("❌ Lỗi tải nhà cung cấp:", err);
     }
   };
 
@@ -71,28 +78,67 @@ export default function ProductManagement() {
     fetchSuppliers();
   }, []);
 
-  const handleAdd = () => {
-    setEditingItem(null);
+  // ==================== XỬ LÝ CARD ====================
+  const handleCardClick = (product: any) => {
+    setSelectedProduct(product);
+    setIsDetailModalOpen(true);
+  };
+
+  const canModify = (row: any) => {
+    return row.status === "Hoạt động";
+  };
+
+  const handleEditFromCard = (e: React.MouseEvent, product: any) => {
+    e.stopPropagation(); // Ngăn không mở modal chi tiết
+    if (!canModify(product)) {
+      alert("❌ Bạn không thể chỉnh sửa sản phẩm này!");
+      return;
+    }
+
+    const prepared = prepareProductDataForForm(product);
+    setEditingItem(prepared);
     setIsModalOpen(true);
   };
 
-  const handleEdit = (row: any) => {
-    setEditingItem(row);
-    setIsModalOpen(true);
-  };
-
-  const handleDelete = async (row: any) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa sản phẩm "${row.name}" không?`)) {
+  const handleDeleteFromCard = async (e: React.MouseEvent, product: any) => {
+    e.stopPropagation(); // Ngăn không mở modal chi tiết
+    if (!canModify(product)) {
+      alert("❌ Bạn không thể xóa sản phẩm này!");
+      return;
+    }
+    if (
+      !window.confirm(`Bạn có chắc muốn xóa sản phẩm "${product.name}" không?`)
+    ) {
       return;
     }
 
     try {
-      await productApi.deleteProduct(row.id);
-      alert("Xóa thành công!");
+      await productApi.deleteProduct(product.id);
+      alert("✅ Xóa thành công!");
       fetchProducts();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Xóa thất bại!");
+      alert("❌ " + (err.response?.data?.message || "Xóa thất bại!"));
     }
+  };
+
+  const prepareProductDataForForm = (row: any) => {
+    const sanitized = (val: any) => (val === "Không có" ? "" : val);
+    return {
+      id: row.id,
+      sku: sanitized(row.sku),
+      name: sanitized(row.name),
+      description: sanitized(row.description),
+      categoryId: categories.find((c) => c.name === row.category)?.id || null,
+      minThreshold: row.minThreshold || 0,
+      unit: sanitized(row.unit) || "Cái",
+      price: row.price || 0,
+      supplierId: suppliers.find((s) => s.name === row.supplier)?.id || null,
+    };
+  };
+
+  const handleAdd = () => {
+    setEditingItem(null);
+    setIsModalOpen(true);
   };
 
   const handleSubmit = async (data: any) => {
@@ -101,31 +147,25 @@ export default function ProductManagement() {
       const payload = {
         sku: data.sku?.trim(),
         name: data.name?.trim(),
-        describe: data.describe?.trim() || null,
-        categoryId: data.categoryId,
+        description: data.description?.trim() || null,
+        categoryId: Number(data.categoryId),
         minThreshold: Number(data.minThreshold) || 0,
         unit: data.unit?.trim() || "Cái",
         price: Number(data.price) || 0,
-        supplier: data.supplier?.trim() || null,
+        supplierId: Number(data.supplierId),
       };
 
       if (editingItem?.id) {
         await productApi.updateProduct(editingItem.id, payload);
-        alert("Cập nhật sản phẩm thành công!");
+        alert("✅ Cập nhật sản phẩm thành công!");
       } else {
-        if (!payload.name || !payload.sku) {
-          alert("Vui lòng nhập tên sản phẩm và SKU!");
-          setSubmitting(false);
-          return;
-        }
         await productApi.createProduct(payload);
-        alert("Thêm sản phẩm thành công!");
+        alert("✅ Thêm sản phẩm thành công!");
       }
-
       setIsModalOpen(false);
       fetchProducts();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Lỗi khi lưu sản phẩm!");
+      alert("❌ " + (err.response?.data || "Lỗi khi lưu sản phẩm!"));
     } finally {
       setSubmitting(false);
     }
@@ -133,11 +173,8 @@ export default function ProductManagement() {
 
   return (
     <div>
+      {/* Header Buttons */}
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-semibold text-gray-800">
-          Quản lý sản phẩm
-        </h2>
-
         <div className="flex gap-3">
           <button
             onClick={fetchProducts}
@@ -156,26 +193,80 @@ export default function ProductManagement() {
         </div>
       </div>
 
-      <DataTable
-        columns={[
-          { key: "index", label: "STT" },
-          { key: "id", label: "ID" },
-          { key: "sku", label: "SKU" },
-          { key: "name", label: "Tên sản phẩm" },
-          { key: "describe", label: "Mô tả" },
-          { key: "category", label: "Danh mục" },
-          { key: "minThreshold", label: "Ngưỡng tối thiểu" },
-          { key: "unit", label: "Đơn vị" },
-          { key: "price", label: "Giá" },
-          { key: "supplier", label: "Nhà cung cấp" },
-        ]}
-        data={products}
-        loading={loading}
-        error={error}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
+      {/* Product Grid */}
+      {loading ? (
+        <div className="text-center py-12 text-gray-500">
+          Đang tải sản phẩm...
+        </div>
+      ) : error ? (
+        <div className="text-red-500 text-center py-12">{error}</div>
+      ) : products.length === 0 ? (
+        <div className="text-center py-12 text-gray-500">
+          Chưa có sản phẩm nào.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-6">
+          {products.map((product) => (
+            <div
+              key={product.id}
+              onClick={() => handleCardClick(product)}
+              className="bg-white border border-gray-200 rounded-2xl p-6 hover:shadow-xl hover:border-blue-500 transition-all duration-300 cursor-pointer group flex flex-col"
+            >
+              {/* Header */}
+              <div className="flex justify-between items-center mb-4">
+                <div className="text-3xl font-bold text-gray-300 group-hover:text-blue-500 transition-colors">
+                  #{product.index}
+                </div>
+                <div
+                  className={`text-xs px-3 py-1 rounded-full font-medium ${
+                    product.status === "Hoạt động"
+                      ? "bg-green-100 text-green-700"
+                      : "bg-red-100 text-red-700"
+                  }`}
+                >
+                  {product.status}
+                </div>
+              </div>
+
+              {/* Tên sản phẩm */}
+              <h3 className="font-semibold text-lg leading-tight mb-3 line-clamp-2 min-h-[3.2rem] group-hover:text-blue-600 transition-colors">
+                {product.name}
+              </h3>
+
+              {/* SKU */}
+              <div className="text-sm text-gray-500 mb-6">
+                SKU:{" "}
+                <span className="font-medium text-gray-800">{product.sku}</span>
+              </div>
+
+              {/* Nút Sửa & Xóa */}
+              <div className="mt-auto flex gap-3 pt-4 border-t border-gray-100">
+                <button
+                  onClick={(e) => handleEditFromCard(e, product)}
+                  className="flex-1 py-2.5 text-sm bg-blue-100 hover:bg-blue-200 text-blue-700 rounded-xl transition font-medium"
+                >
+                  Sửa
+                </button>
+                <button
+                  onClick={(e) => handleDeleteFromCard(e, product)}
+                  className="flex-1 py-2.5 text-sm bg-red-100 hover:bg-red-200 text-red-700 rounded-xl transition font-medium"
+                >
+                  Xóa
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Modal Xem Chi Tiết (Full thông tin) */}
+      <ProductDetailModal
+        isOpen={isDetailModalOpen}
+        onClose={() => setIsDetailModalOpen(false)}
+        product={selectedProduct}
       />
 
+      {/* Modal Thêm / Chỉnh Sửa (AdminModalForm cũ) */}
       <AdminModalForm
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
@@ -183,12 +274,14 @@ export default function ProductManagement() {
         fields={[
           { key: "sku", label: "SKU", type: "text", required: true },
           { key: "name", label: "Tên sản phẩm", type: "text", required: true },
-          { key: "describe", label: "Mô tả", type: "textarea" },
+          { key: "description", label: "Mô tả", type: "textarea" },
           {
             key: "categoryId",
             label: "Danh mục",
             type: "select",
-            options: categories.map((c) => ({ value: c.id, label: c.name })),
+            options: categories
+              .filter((c) => c.isActive)
+              .map((c) => ({ value: c.id, label: c.name })),
           },
           {
             key: "minThreshold",
@@ -199,10 +292,12 @@ export default function ProductManagement() {
           { key: "unit", label: "Đơn vị", type: "text", required: true },
           { key: "price", label: "Giá", type: "number", required: true },
           {
-            key: "supplier",
+            key: "supplierId",
             label: "Nhà cung cấp",
             type: "select",
-            options: suppliers.map((s) => ({ value: s.id, label: s.name })),
+            options: suppliers
+              .filter((s) => s.isActive)
+              .map((s) => ({ value: s.id, label: s.name })),
             required: true,
           },
         ]}

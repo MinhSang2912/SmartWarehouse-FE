@@ -19,17 +19,18 @@ export default function WarehouseManagement() {
       const rawData = res.data || res;
 
       const mapped = rawData.map((w: any, index: number) => ({
-        index: index + 1, // ← Thêm cột STT
         id: w.id,
-        name: w.name || "Không có tên",
-        address: w.address || "Không có địa chỉ",
-        dicription: w.description || "Không có mô tả",
+        name: w.name || "Không có",
+        address: w.address || "Không có",
+        description: w.description || "Không có",
         maxStock: w.maxStock || 0,
+        currentStock: w.currentStock || 0,
+        status: w.isActive ? "Hoạt động" : "Không hoạt động",
       }));
 
       setWarehouses(mapped);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Lỗi tải kho hàng");
+      setError(" ❌ " + (err.response?.data?.message || "Lỗi tải kho hàng"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -45,22 +46,46 @@ export default function WarehouseManagement() {
     setIsModalOpen(true);
   };
 
+  const canModify = (row: any) => {
+    return row.status === "Hoạt động";
+  };
+
   const handleEdit = (row: any) => {
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể chỉnh sửa kho hàng này!");
+      return;
+    }
+    row = prepareWarehouseDataForForm(row);
     setEditingItem(row);
     setIsModalOpen(true);
   };
 
+  const prepareWarehouseDataForForm = (row: any) => {
+    const santitized = (val: any) => (val === "Không có" ? "" : val);
+    return {
+      id: row.id,
+      name: santitized(row.name),
+      address: santitized(row.address),
+      description: santitized(row.description),
+      maxStock: row.maxStock || 0,
+    };
+  };
+
   const handleDelete = async (row: any) => {
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể xóa kho hàng này!");
+      return;
+    }
     if (!window.confirm(`Bạn có chắc muốn xóa kho hàng "${row.name}" không?`)) {
       return;
     }
 
     try {
       await warehouseApi.deleteWarehouse(row.id);
-      alert("Xóa thành công!");
+      alert(" ✅ Xóa thành công!");
       fetchWarehouses();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Xóa thất bại!");
+      alert(" ❌ " + (err.response?.data?.message || "Xóa thất bại!"));
     }
   };
 
@@ -70,27 +95,22 @@ export default function WarehouseManagement() {
       const payload = {
         name: data.name?.trim(),
         address: data.address?.trim(),
-
+        description: data.description?.trim(),
         maxStock: Number(data.maxStock) || 0,
       };
 
       if (editingItem?.id) {
         await warehouseApi.updateWarehouse(editingItem.id, payload);
-        alert("Cập nhật thành công!");
+        alert(" ✅ Cập nhật thành công!");
       } else {
-        if (!payload.name) {
-          alert("Vui lòng nhập tên kho hàng!");
-          setSubmitting(false);
-          return;
-        }
         await warehouseApi.createWarehouse(payload);
-        alert("Thêm thành công!");
+        alert(" ✅ Thêm thành công!");
       }
 
       setIsModalOpen(false);
       fetchWarehouses();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Lỗi khi lưu kho hàng!");
+      alert(" ❌ " + (err.response?.data?.message || "Lỗi khi lưu kho hàng!"));
     } finally {
       setSubmitting(false);
     }
@@ -99,10 +119,6 @@ export default function WarehouseManagement() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-semibold text-gray-800">
-          Quản lý kho hàng
-        </h2>
-
         <div className="flex gap-3">
           <button
             onClick={fetchWarehouses}
@@ -123,12 +139,13 @@ export default function WarehouseManagement() {
 
       <DataTable
         columns={[
-          { key: "index", label: "STT" },
           { key: "id", label: "ID" },
           { key: "name", label: "Tên kho" },
           { key: "address", label: "Địa chỉ" },
-          { key: "dicription", label: "Mô tả" },
+          { key: "description", label: "Mô tả" },
           { key: "maxStock", label: "Sức chứa tối đa" },
+          { key: "currentStock", label: "Tồn kho hiện tại" },
+          { key: "status", label: "Trạng thái" },
         ]}
         data={warehouses}
         loading={loading}
@@ -149,6 +166,8 @@ export default function WarehouseManagement() {
             type: "textarea",
             required: true,
           },
+          { key: "description", label: "Mô tả", type: "textarea" },
+
           {
             key: "maxStock",
             label: "Sức chứa (sản phẩm)",

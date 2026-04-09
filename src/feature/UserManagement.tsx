@@ -19,19 +19,19 @@ export default function UserManagement() {
       const data = res.data || res;
 
       const mapped = data.map((u: any, index: number) => ({
-        index: index + 1,
         id: u.id,
-        name: u.username || "Không có",
+        username: u.username || "Không có",
         email: u.email || "Không có",
         phone: u.phone || "Không có",
         dateofBirth: u.dateOfBirth
           ? new Date(u.dateOfBirth).toLocaleDateString("vi-VN")
           : "Không có",
         role: u.role,
+        status: u.isActive ? "Hoạt động" : "Không hoạt động",
       }));
       setUsers(mapped);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Lỗi tải người dùng");
+      setError(" ❌ " + (err.response?.data?.message || "Lỗi tải người dùng"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -47,9 +47,45 @@ export default function UserManagement() {
     setIsModalOpen(true);
   };
 
+  const isAdmin = (user: any) => {
+    return user.role && user.role.toLowerCase() === "admin";
+  };
+  const canModify = (user: any) => {
+    return user.isActive === true && !isAdmin(user);
+  };
+
   const handleEdit = (row: any) => {
-    setEditingUser(row);
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể chỉnh sửa người dùng này!");
+      return;
+    }
+
+    const preparedData = prepareUserDataForForm(row);
+    setEditingUser(preparedData);
     setIsModalOpen(true);
+  };
+
+  const prepareUserDataForForm = (row: any) => {
+    // 1. Hàm phụ trợ chuyển "Không có" thành null
+    const sanitize = (val: any) => (val === "Không có" ? null : val);
+
+    // 2. Chuyển đổi định dạng ngày từ dd/mm/yyyy sang yyyy-mm-dd để input date hiểu
+    const formatDate = (dateStr: string) => {
+      if (!dateStr || dateStr === "Không có") return null;
+      const parts = dateStr.split("/");
+      if (parts.length !== 3) return null;
+      const [day, month, year] = parts;
+      return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+    };
+
+    return {
+      ...row,
+      username: sanitize(row.username),
+      email: sanitize(row.email),
+      phone: sanitize(row.phone),
+      dateofBirth: formatDate(row.dateofBirth),
+      roleId: row.role ? (row.role === "Manager" ? "2" : "3") : null,
+    };
   };
 
   const handleSubmit = async (data: any) => {
@@ -68,10 +104,10 @@ export default function UserManagement() {
 
       if (editingUser?.id) {
         await userApi.updateUser(editingUser.id, payload);
-        alert("Cập nhật người dùng thành công!");
+        alert(" ✅ Cập nhật người dùng thành công!");
       } else {
         await userApi.createUser(payload);
-        alert("Thêm người dùng thành công!");
+        alert(" ✅ Thêm người dùng thành công!");
       }
 
       setIsModalOpen(false);
@@ -82,17 +118,22 @@ export default function UserManagement() {
         err.response?.data?.message ||
         err.response?.data?.title ||
         "Lỗi khi lưu người dùng";
-      alert(msg);
+      alert(" ❌ " + msg);
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleDelete = async (row: any) => {
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể xóa người dùng này!");
+      return;
+    }
+
     if (window.confirm(`Bạn có chắc muốn xóa người dùng "${row.name}"?`)) {
       try {
         await userApi.deleteUser(row.id);
-        alert("Xóa người dùng thành công!");
+        alert(" ✅ Xóa người dùng thành công!");
         fetchUsers();
       } catch (err: any) {
         console.error(err);
@@ -125,13 +166,13 @@ export default function UserManagement() {
 
       <DataTable
         columns={[
-          { key: "index", label: "STT" },
           { key: "id", label: "ID" },
-          { key: "name", label: "Tên" },
+          { key: "username", label: "Tên" },
           { key: "email", label: "Email" },
           { key: "dateofBirth", label: "Ngày sinh" },
           { key: "phone", label: "Số điện thoại" },
           { key: "role", label: "Vai trò" },
+          { key: "status", label: "Trạng thái" },
         ]}
         data={users}
         loading={loading}

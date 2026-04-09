@@ -10,25 +10,25 @@ export default function CategoryManagement() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [, setDeletingId] = useState<number | null>(null);
 
   const fetchCategories = async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await categoryApi.getCategories();
-      const rawData = res.data || res; // hỗ trợ cả axios và fetch
+      const rawData = res.data || res;
 
       const mapped = rawData.map((c: any, index: number) => ({
-        index: index + 1,
         id: c.id,
-        name: c.name || "Không có tên",
-        description: c.description || "Không có mô tả",
+        name: c.name || "Không có",
+        description: c.description || "Không có",
+        status: c.isActive ? "Hoạt động" : "Không hoạt động",
       }));
 
       setCategories(mapped);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Lỗi tải danh mục");
+      setError(" ❌ " + (err.response?.data?.message || "Lỗi tải danh mục"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -45,11 +45,34 @@ export default function CategoryManagement() {
   };
 
   const handleEdit = (row: any) => {
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể chỉnh sửa danh mục này!");
+      return;
+    }
+    row = prepareCategoryDataForForm(row);
     setEditingItem(row);
     setIsModalOpen(true);
   };
 
+  const prepareCategoryDataForForm = (row: any) => {
+    const santitized = (val: any) => (val === "Không có" ? "" : val);
+    return {
+      id: row.id,
+      name: santitized(row.name),
+      description: santitized(row.description),
+    };
+  };
+
+  const canModify = (row: any) => {
+    return row.status === "Hoạt động";
+  };
+
   const handleDelete = async (row: any) => {
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể xóa danh mục này!");
+      return;
+    }
+
     if (
       !window.confirm(`Bạn có chắc chắn muốn xóa danh mục ${row.name} không?`)
     ) {
@@ -64,7 +87,7 @@ export default function CategoryManagement() {
     } catch (err: any) {
       console.error(err);
       const msg = err.response?.data?.message || "Không thể xóa danh mục này!";
-      alert(msg);
+      alert(" ❌ " + msg);
     } finally {
       setDeletingId(null);
     }
@@ -72,6 +95,7 @@ export default function CategoryManagement() {
 
   const handleSubmit = async (data: any) => {
     setSubmitting(true);
+    console.log(editingItem);
     try {
       const payload = {
         name: data.name?.trim(),
@@ -83,14 +107,9 @@ export default function CategoryManagement() {
         await categoryApi.updateCategory(editingItem.id, payload);
         alert("✅ Cập nhật danh mục thành công!");
       } else {
-        // Thêm danh mục mới
-        if (!payload.name) {
-          alert("Vui lòng nhập tên danh mục!");
-          setSubmitting(false);
-          return;
-        }
+        // Tạo mới danh mục
         await categoryApi.createCategory(payload);
-        alert("✅ Thêm danh mục thành công!");
+        alert(" ✅ Thêm danh mục thành công!");
       }
 
       setIsModalOpen(false);
@@ -101,7 +120,7 @@ export default function CategoryManagement() {
         err.response?.data?.message ||
         err.response?.data?.title ||
         "Lỗi khi lưu danh mục";
-      alert(msg);
+      alert(" ❌ " + msg);
     } finally {
       setSubmitting(false);
     }
@@ -111,10 +130,6 @@ export default function CategoryManagement() {
     <div>
       {/* Header */}
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-semibold text-gray-800">
-          Quản lý danh mục
-        </h2>
-
         <div className="flex gap-3">
           <button
             onClick={fetchCategories}
@@ -135,10 +150,10 @@ export default function CategoryManagement() {
 
       <DataTable
         columns={[
-          { key: "index", label: "STT" },
           { key: "id", label: "ID" },
           { key: "name", label: "Tên danh mục" },
           { key: "description", label: "Mô tả" },
+          { key: "status", label: "Trạng thái" },
         ]}
         data={categories}
         loading={loading}

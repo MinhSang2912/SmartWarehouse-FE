@@ -19,13 +19,13 @@ export default function SupplierManagement() {
       const rawData = res.data || res;
 
       const mapped = rawData.map((s: any, index: number) => ({
-        index: index + 1,
         id: s.id,
-        name: s.name || "Không có tên",
+        name: s.name || "Không có",
         contactPerson: s.contactPerson || "Không có",
         email: s.email || "Không có",
         phone: s.phone || "Không có",
         address: s.address || "Không có",
+        status: s.isActive ? "Hoạt động" : "Không hoạt động",
       }));
 
       setSuppliers(mapped);
@@ -46,12 +46,38 @@ export default function SupplierManagement() {
     setIsModalOpen(true);
   };
 
+  const canModify = (row: any) => {
+    return row.status === "Hoạt động";
+  };
+
   const handleEdit = (row: any) => {
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể chỉnh sửa nhà cung cấp này!");
+      return;
+    }
+    row = prepareSupplierDataForForm(row);
     setEditingItem(row);
     setIsModalOpen(true);
   };
 
+  const prepareSupplierDataForForm = (row: any) => {
+    const santitized = (val: any) => (val === "Không có" ? "" : val);
+    return {
+      id: row.id,
+      name: santitized(row.name),
+      contactPerson: santitized(row.contactPerson),
+      email: santitized(row.email),
+      phone: santitized(row.phone),
+      address: santitized(row.address),
+    };
+  };
+
   const handleDelete = async (row: any) => {
+    if (!canModify(row)) {
+      alert(" ❌ Bạn không thể xóa nhà cung cấp này!");
+      return;
+    }
+
     if (
       !window.confirm(`Bạn có chắc muốn xóa nhà cung cấp "${row.name}" không?`)
     ) {
@@ -60,10 +86,10 @@ export default function SupplierManagement() {
 
     try {
       await supplierApi.deleteSupplier(row.id);
-      alert("Xóa thành công!");
+      alert(" ✅ Xóa thành công!");
       fetchSuppliers();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Xóa thất bại!");
+      alert(" ❌ " + (err.response?.data?.message || "Xóa thất bại!"));
     }
   };
 
@@ -80,21 +106,16 @@ export default function SupplierManagement() {
 
       if (editingItem?.id) {
         await supplierApi.updateSupplier(editingItem.id, payload);
-        alert("Cập nhật thành công!");
+        alert(" ✅ Cập nhật thành công!");
       } else {
-        if (!payload.name) {
-          alert("Vui lòng nhập tên nhà cung cấp!");
-          setSubmitting(false);
-          return;
-        }
         await supplierApi.createSupplier(payload);
-        alert("Thêm thành công!");
+        alert(" ✅ Thêm thành công!");
       }
 
       setIsModalOpen(false);
       fetchSuppliers();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Lỗi khi lưu!");
+      alert(" ❌ " + (err.response?.data?.message || "Lỗi khi lưu!"));
     } finally {
       setSubmitting(false);
     }
@@ -103,10 +124,6 @@ export default function SupplierManagement() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h2 className="text-2xl font-semibold text-gray-800">
-          Quản lý nhà cung cấp
-        </h2>
-
         <div className="flex gap-3">
           <button
             onClick={fetchSuppliers}
@@ -127,13 +144,13 @@ export default function SupplierManagement() {
 
       <DataTable
         columns={[
-          { key: "index", label: "STT" },
           { key: "id", label: "ID" },
           { key: "name", label: "Tên nhà cung cấp" },
           { key: "contactPerson", label: "Người liên hệ" },
           { key: "email", label: "Email" },
           { key: "phone", label: "Số điện thoại" },
           { key: "address", label: "Địa chỉ" },
+          { key: "status", label: "Trạng thái" },
         ]}
         data={suppliers}
         loading={loading}

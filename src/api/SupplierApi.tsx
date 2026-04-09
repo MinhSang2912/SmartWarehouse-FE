@@ -10,7 +10,7 @@ export const supplierApi = {
     return res.data;
   },
   updateSupplier: async (id: number, data: any) => {
-    const res = await axiosClient.put(`/suppliers/${id}`, data);
+    const res = await axiosClient.patch(`/suppliers/${id}`, data);
     return res.data;
   },
   deleteSupplier: async (id: number) => {
