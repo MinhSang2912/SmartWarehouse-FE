@@ -1,10 +1,10 @@
 // ProductManagement.tsx
 import { useState, useEffect } from "react";
-import ProductDetailModal from "../components/admin/ProductDetailModal"; // ← Modal xem chi tiết
-import AdminModalForm from "../components/admin/ModalForm";
-import { productApi } from "../api/ProductApi";
-import { categoryApi } from "../api/CategoryApi";
-import { supplierApi } from "../api/SupplierApi";
+import ProductDetailModal from "../../components/admin/ProductDetailModal"; // ← Modal xem chi tiết
+import AdminModalForm from "../../components/admin/ModalForm";
+import { productApi } from "../../api/ProductApi";
+import { categoryApi } from "../../api/CategoryApi";
+import { supplierApi } from "../../api/SupplierApi";
 
 export default function ProductManagement() {
   const [products, setProducts] = useState<any[]>([]);

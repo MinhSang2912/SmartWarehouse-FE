@@ -14,10 +14,14 @@ export default function Login() {
     e.preventDefault();
     setLoading(true);
 
-    const ok = await login(username, password);
+    const role = await login(username, password);
 
-    if (ok) {
+    if (role === "admin") {
       navigate("/admin", { replace: true });
+    } else if (role === "staff") {
+      navigate("/staff", { replace: true });
+    } else if (role === "manager") {
+      navigate("/manager", { replace: true });
     } else {
       alert("Sai tài khoản hoặc mật khẩu");
       setLoading(false);

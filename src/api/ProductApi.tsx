@@ -1,3 +1,4 @@
+import { data } from "react-router-dom";
 import { axiosClient } from "./axiosClient";
 
 export const productApi = {
@@ -15,6 +16,14 @@ export const productApi = {
   },
   deleteProduct: async (id: number) => {
     const res = await axiosClient.delete(`/products/${id}`);
+    return res.data;
+  },
+  getBySupplier: async (supplierId: string) => {
+    const res = await axiosClient.get(`/products/by-supplier/${supplierId}`);
+    return res.data;
+  },
+  getByWarehouse: async (warehouseId: number) => {
+    const res = await axiosClient.get(`/products/by-warehouse/${warehouseId}`);
     return res.data;
   },
 };

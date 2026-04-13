@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import DataTable from "../components/admin/DataTable";
-import { userApi } from "../api/UserApi";
-import AdminModalForm from "../components/admin/ModalForm";
+import DataTable from "../../components/admin/DataTable";
+import { userApi } from "../../api/UserApi";
+import AdminModalForm from "../../components/admin/ModalForm";
 
 export default function UserManagement() {
   const [users, setUsers] = useState<any[]>([]);
@@ -18,7 +18,7 @@ export default function UserManagement() {
       const res = await userApi.getUsers();
       const data = res.data || res;
 
-      const mapped = data.map((u: any, index: number) => ({
+      const mapped = data.map((u: any) => ({
         id: u.id,
         username: u.username || "Không có",
         email: u.email || "Không có",

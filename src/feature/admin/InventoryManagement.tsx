@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import DataTable from "../components/admin/DataTable";
-import AdminModalForm from "../components/admin/ModalForm";
-import { inventoryApi } from "../api/InventoryApi";
-import { productApi } from "../api/ProductApi";
-import { warehouseApi } from "../api/WarehouseApi";
+import DataTable from "../../components/admin/DataTable";
+import AdminModalForm from "../../components/admin/ModalForm";
+import { inventoryApi } from "../../api/InventoryApi";
+import { productApi } from "../../api/ProductApi";
+import { warehouseApi } from "../../api/WarehouseApi";
 
 export default function InventoryManagement() {
   const [inventory, setInventory] = useState<any[]>([]);

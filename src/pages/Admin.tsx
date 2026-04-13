@@ -11,15 +11,21 @@ type MenuType =
   | "suppliers"
   | "inventories";
 
-const UserManagement = lazy(() => import("../feature/UserManagement"));
-const ProductManagement = lazy(() => import("../feature/ProductManagement"));
-const CategoryManagement = lazy(() => import("../feature/CategoryManagement"));
-const SupplierManagement = lazy(() => import("../feature/SupplierManagement"));
+const UserManagement = lazy(() => import("../feature/admin/UserManagement"));
+const ProductManagement = lazy(
+  () => import("../feature/admin/ProductManagement"),
+);
+const CategoryManagement = lazy(
+  () => import("../feature/admin/CategoryManagement"),
+);
+const SupplierManagement = lazy(
+  () => import("../feature/admin/SupplierManagement"),
+);
 const WarehouseManagement = lazy(
-  () => import("../feature/WarehouseManagement"),
+  () => import("../feature/admin/WarehouseManagement"),
 );
 const InventoryManagement = lazy(
-  () => import("../feature/InventoryManagement"),
+  () => import("../feature/admin/InventoryManagement"),
 );
 
 export default function AdminHome() {

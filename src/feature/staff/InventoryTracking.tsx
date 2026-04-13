@@ -1,0 +1,281 @@
+import { useState, useEffect } from "react";
+import { Search, RefreshCw } from "lucide-react";
+import { inventoryApi } from "../../api/InventoryApi";
+import { warehouseApi } from "../../api/WarehouseApi";
+
+type StockStatus = "sufficient" | "low" | "out";
+
+function getStatus(quantity: number, minQuantity: number): StockStatus {
+  if (quantity <= 0 || quantity < minQuantity * 0.5) return "out";
+  if (quantity < minQuantity) return "low";
+  return "sufficient";
+}
+
+const statusConfig: Record<
+  StockStatus,
+  { label: string; rowClass: string; badgeClass: string }
+> = {
+  sufficient: {
+    label: "Đủ hàng",
+    rowClass: "",
+    badgeClass: "bg-green-50 text-green-700",
+  },
+  low: {
+    label: "Sắp hết",
+    rowClass: "bg-amber-50/40",
+    badgeClass: "bg-amber-50 text-amber-700",
+  },
+  out: {
+    label: "Thiếu hàng",
+    rowClass: "bg-red-50/40",
+    badgeClass: "bg-red-50 text-red-600",
+  },
+};
+
+export default function InventoryTracking() {
+  const [inventories, setInventories] = useState<any[]>([]);
+  const [warehouses, setWarehouses] = useState<any[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [search, setSearch] = useState("");
+  const [selectedWarehouse, setSelectedWarehouse] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
+
+  const fetchData = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [invRes, wRes] = await Promise.all([
+        inventoryApi.getInventories(),
+        warehouseApi.getWarehouses(),
+      ]);
+      setInventories(invRes.data || invRes);
+      setWarehouses(wRes.data || wRes);
+    } catch (err: any) {
+      setError(
+        "❌ " + (err.response?.data?.message || "Lỗi tải dữ liệu tồn kho"),
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const filtered = inventories.filter((inv: any) => {
+    const productName = (
+      inv.productName ||
+      inv.product?.name ||
+      ""
+    ).toLowerCase();
+    const warehouseId = String(inv.warehouseId || inv.warehouse?.id || "");
+    const quantity = inv.quantity ?? 0;
+    const minQuantity = inv.minQuantity ?? inv.minStock ?? 0;
+    const status = getStatus(quantity, minQuantity);
+
+    const matchSearch = productName.includes(search.toLowerCase());
+    const matchWarehouse =
+      selectedWarehouse === "all" || warehouseId === selectedWarehouse;
+    const matchStatus = statusFilter === "all" || status === statusFilter;
+
+    return matchSearch && matchWarehouse && matchStatus;
+  });
+
+  const countByStatus = (s: StockStatus) =>
+    inventories.filter((inv: any) => {
+      const q = inv.quantity ?? inv.stock ?? 0;
+      const min = inv.minQuantity ?? inv.minStock ?? 0;
+      return getStatus(q, min) === s;
+    }).length;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-800">
+            Theo dõi tồn kho
+          </h2>
+          <p className="text-sm text-gray-400">
+            Xem tồn kho theo từng kho hàng
+          </p>
+        </div>
+        <button
+          onClick={fetchData}
+          disabled={loading}
+          className="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+        >
+          <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+          Làm mới
+        </button>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-3 gap-3">
+        {(["sufficient", "low", "out"] as StockStatus[]).map((s) => {
+          const cfg = statusConfig[s];
+          return (
+            <div
+              key={s}
+              className="bg-white rounded-xl border border-gray-200 p-4"
+            >
+              <p className="text-xs text-gray-400 mb-1">{cfg.label}</p>
+              <p
+                className={`text-2xl font-semibold ${
+                  s === "out"
+                    ? "text-red-600"
+                    : s === "low"
+                      ? "text-amber-600"
+                      : "text-green-700"
+                }`}
+              >
+                {countByStatus(s)}
+              </p>
+              <p className="text-xs text-gray-400 mt-0.5">sản phẩm</p>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-3 flex-wrap">
+        <div className="relative flex-1 min-w-48">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            type="text"
+            placeholder="Tìm sản phẩm..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          />
+        </div>
+        <select
+          value={selectedWarehouse}
+          onChange={(e) => setSelectedWarehouse(e.target.value)}
+          className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
+        >
+          <option value="all">Tất cả kho</option>
+          {warehouses.map((w: any) => (
+            <option key={w.id} value={String(w.id)}>
+              {w.name || w.warehouseName}
+            </option>
+          ))}
+        </select>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
+        >
+          <option value="all">Tất cả trạng thái</option>
+          <option value="sufficient">Đủ hàng</option>
+          <option value="low">Sắp hết</option>
+          <option value="out">Thiếu hàng</option>
+        </select>
+      </div>
+
+      {error && (
+        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+          {error}
+        </div>
+      )}
+
+      {/* Table */}
+      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-100 bg-gray-50">
+                <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3">
+                  Sản phẩm
+                </th>
+                <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3">
+                  Kho
+                </th>
+                <th className="text-right text-xs font-semibold text-gray-500 px-4 py-3">
+                  Tồn kho
+                </th>
+                <th className="text-right text-xs font-semibold text-gray-500 px-4 py-3">
+                  Tối thiểu
+                </th>
+                <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3">
+                  Trạng thái
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-gray-50">
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="text-center py-10 text-sm text-gray-400"
+                  >
+                    Đang tải...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={5}
+                    className="text-center py-10 text-sm text-gray-400"
+                  >
+                    Không tìm thấy sản phẩm nào
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((inv: any, idx: number) => {
+                  const quantity = inv.quantity ?? 0;
+                  const minQuantity = inv.minQuantity ?? inv.minStock ?? 0;
+                  const status = getStatus(quantity, minQuantity);
+                  const cfg = statusConfig[status];
+                  const productName =
+                    inv.productName || inv.product?.name || "—";
+                  const warehouseName =
+                    inv.warehouseName || inv.warehouse?.name || "—";
+                  return (
+                    <tr
+                      key={idx}
+                      className={`hover:bg-gray-50 transition-colors ${cfg.rowClass}`}
+                    >
+                      <td className="px-4 py-3 font-medium text-gray-800">
+                        {productName}
+                      </td>
+                      <td className="px-4 py-3 text-gray-500">
+                        {warehouseName}
+                      </td>
+                      <td
+                        className={`px-4 py-3 text-right font-semibold ${
+                          status === "out"
+                            ? "text-red-600"
+                            : status === "low"
+                              ? "text-amber-600"
+                              : "text-gray-800"
+                        }`}
+                      >
+                        {quantity.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3 text-right text-gray-400">
+                        {minQuantity.toLocaleString()}
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`text-xs font-medium px-2.5 py-1 rounded-full ${cfg.badgeClass}`}
+                        >
+                          {cfg.label}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

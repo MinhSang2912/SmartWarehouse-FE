@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import DataTable from "../components/admin/DataTable";
-import AdminModalForm from "../components/admin/ModalForm";
-import { warehouseApi } from "../api/WarehouseApi";
+import DataTable from "../../components/admin/DataTable";
+import AdminModalForm from "../../components/admin/ModalForm";
+import { warehouseApi } from "../../api/WarehouseApi";
 
 export default function WarehouseManagement() {
   const [warehouses, setWarehouses] = useState<any[]>([]);

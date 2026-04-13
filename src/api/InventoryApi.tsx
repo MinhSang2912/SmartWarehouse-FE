@@ -14,4 +14,14 @@ export const inventoryApi = {
     const res = await axiosClient.delete("/inventories", { data });
     return res.data;
   },
+
+  getByProductAndWarehouse: (productId: any, warehouseId: number) =>
+    axiosClient.get(
+      `/inventories/product/${productId}/warehouse/${warehouseId}`,
+    ),
+};
+
+export const inventoryLogApi = {
+  getLogs: () => axiosClient.get("/inventory-logs"),
+  createLog: (data: any) => axiosClient.post("/inventory-logs", data),
 };

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import DataTable from "../components/admin/DataTable";
-import { categoryApi } from "../api/CategoryApi";
-import AdminModalForm from "../components/admin/ModalForm";
+import DataTable from "../../components/admin/DataTable";
+import { categoryApi } from "../../api/CategoryApi";
+import AdminModalForm from "../../components/admin/ModalForm";
 
 export default function CategoryManagement() {
   const [categories, setCategories] = useState<any[]>([]);

@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
-import DataTable from "../components/admin/DataTable";
-import AdminModalForm from "../components/admin/ModalForm";
-import { supplierApi } from "../api/SupplierApi";
+import DataTable from "../../components/admin/DataTable";
+import AdminModalForm from "../../components/admin/ModalForm";
+import { supplierApi } from "../../api/SupplierApi";
 
 export default function SupplierManagement() {
   const [suppliers, setSuppliers] = useState<any[]>([]);
