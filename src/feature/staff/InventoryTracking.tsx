@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Search, RefreshCw } from "lucide-react";
 import { inventoryApi } from "../../api/InventoryApi";
 import { warehouseApi } from "../../api/WarehouseApi";
+import { productApi } from "../../api/ProductApi";
 
 type StockStatus = "sufficient" | "low" | "out";
 
@@ -35,6 +36,7 @@ const statusConfig: Record<
 export default function InventoryTracking() {
   const [inventories, setInventories] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
+  const [product, setProduct] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,12 +48,42 @@ export default function InventoryTracking() {
     setLoading(true);
     setError(null);
     try {
-      const [invRes, wRes] = await Promise.all([
+      const [invRes, wRes, pRes] = await Promise.all([
         inventoryApi.getInventories(),
         warehouseApi.getWarehouses(),
+        productApi.getProducts(),
       ]);
-      setInventories(invRes.data || invRes);
-      setWarehouses(wRes.data || wRes);
+
+      const allInventories = invRes.data || invRes || [];
+      const allWarehouses = wRes.data || wRes || [];
+      const allProduct = pRes.data || pRes || [];
+
+      // Tạo Map để tra cứu nhanh isActive của warehouse và product
+      const warehouseMap = new Map(
+        allWarehouses.map((w: any) => [String(w.id), w.isActive]),
+      );
+      const productMap = new Map(
+        allProduct.map((p: any) => [String(p.id), p.isActive]),
+      );
+
+      // Lọc inventory: cả inventory và warehouse, product của nó đều phải isActive = true
+      const activeInventories = allInventories.filter((inv: any) => {
+        const invActive = inv.isActive === true;
+        const warehouseId = String(inv.warehouseId || inv.warehouse?.id || "");
+        const productId = String(inv.productId || inv.product?.id || "");
+
+        const warehouseActive = warehouseMap.get(warehouseId) === true;
+        const productActive = productMap.get(productId) === true;
+
+        return invActive && warehouseActive && productActive;
+      });
+
+      // Chỉ giữ lại các warehouse có isActive = true (dùng cho dropdown filter)
+      const activeWarehouses = allWarehouses.filter(
+        (w: any) => w.isActive === true || w.isActive === "true",
+      );
+      setInventories(activeInventories);
+      setWarehouses(activeWarehouses);
     } catch (err: any) {
       setError(
         "❌ " + (err.response?.data?.message || "Lỗi tải dữ liệu tồn kho"),
@@ -99,7 +131,7 @@ export default function InventoryTracking() {
             Theo dõi tồn kho
           </h2>
           <p className="text-sm text-gray-400">
-            Xem tồn kho theo từng kho hàng
+            Xem tồn kho theo từng kho hàng (chỉ hiển thị dữ liệu đang hoạt động)
           </p>
         </div>
         <button
@@ -154,6 +186,7 @@ export default function InventoryTracking() {
             className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
           />
         </div>
+
         <select
           value={selectedWarehouse}
           onChange={(e) => setSelectedWarehouse(e.target.value)}
@@ -166,6 +199,7 @@ export default function InventoryTracking() {
             </option>
           ))}
         </select>
+
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
@@ -236,6 +270,7 @@ export default function InventoryTracking() {
                     inv.productName || inv.product?.name || "—";
                   const warehouseName =
                     inv.warehouseName || inv.warehouse?.name || "—";
+
                   return (
                     <tr
                       key={idx}

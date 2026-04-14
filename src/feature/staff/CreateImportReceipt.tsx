@@ -127,13 +127,16 @@ export default function CreateImportReceipt() {
   }, [products, supplierId, suppliers]);
 
   // Tạo mã phiếu tự động theo ngày + timestamp
-  const generateCode = (): string => {
+  const generateImportCode = (): string => {
     const now = new Date();
     const dateStr =
-      now.getFullYear().toString() +
-      String(now.getMonth() + 1).padStart(2, "0") +
-      String(now.getDate()).padStart(2, "0");
-    return `PNK${dateStr}-${String(Date.now()).slice(-4)}`;
+      now.getFullYear().toString().slice(-2) +
+      (now.getMonth() + 1).toString().padStart(2, "0") +
+      now.getDate().toString().padStart(2, "0");
+    const randomStr = Math.floor(Math.random() * 1000)
+      .toString()
+      .padStart(3, "0");
+    return `IM-${dateStr}-${randomStr}`;
   };
 
   // Thêm dòng hàng hóa mới
@@ -196,7 +199,7 @@ export default function CreateImportReceipt() {
       return;
     }
 
-    const autoCode = generateCode();
+    const autoCode = generateImportCode();
     setSubmitting(true);
     try {
       const payload = {
@@ -408,107 +411,122 @@ export default function CreateImportReceipt() {
           </div>
         )}
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-gray-100">
-                <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4">
-                  Sản phẩm
-                </th>
-                <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-28">
-                  Số lượng
-                </th>
-                <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-36">
-                  Đơn giá (đ)
-                </th>
-                <th className="text-left text-xs font-medium text-gray-400 pb-3 w-36">
-                  Thành tiền
-                </th>
-                <th className="pb-3 w-10"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {items.map((item) => (
-                <tr key={item.id}>
-                  <td className="py-3 pr-4">
-                    <select
-                      value={item.productId}
-                      onChange={(e) =>
-                        updateItem(item.id, "productId", e.target.value)
-                      }
-                      disabled={!supplierId || filteredProducts.length === 0}
-                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300 disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
-                    >
-                      {!supplierId ? (
-                        <option value="">-- Chọn nhà cung cấp trước --</option>
-                      ) : filteredProducts.length === 0 ? (
-                        <option value="">-- Không có sản phẩm --</option>
-                      ) : (
-                        <>
-                          <option value="">-- Chọn sản phẩm --</option>
-                          {filteredProducts.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name || p.productName}
+        {supplierId && (
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-gray-100">
+                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4">
+                      Sản phẩm
+                    </th>
+                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-28">
+                      Số lượng
+                    </th>
+                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-36">
+                      Đơn giá (đ)
+                    </th>
+                    <th className="text-left text-xs font-medium text-gray-400 pb-3 w-36">
+                      Thành tiền
+                    </th>
+                    <th className="pb-3 w-10"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {items.map((item) => (
+                    <tr key={item.id}>
+                      <td className="py-3 pr-4">
+                        <select
+                          value={item.productId}
+                          onChange={(e) =>
+                            updateItem(item.id, "productId", e.target.value)
+                          }
+                          disabled={
+                            !supplierId || filteredProducts.length === 0
+                          }
+                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300 disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
+                        >
+                          {!supplierId ? (
+                            <option value="">
+                              -- Chọn nhà cung cấp trước --
                             </option>
-                          ))}
-                        </>
-                      )}
-                    </select>
-                  </td>
-                  <td className="py-3 pr-4">
-                    <input
-                      type="number"
-                      min={1}
-                      value={item.quantity}
-                      onChange={(e) =>
-                        updateItem(item.id, "quantity", Number(e.target.value))
-                      }
-                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
-                    />
-                  </td>
-                  <td className="py-3 pr-4">
-                    <input
-                      type="number"
-                      min={0}
-                      value={item.unitPrice}
-                      readOnly
-                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500"
-                    />
-                  </td>
-                  <td className="py-3 text-sm font-medium text-gray-700">
-                    {(item.quantity * item.unitPrice).toLocaleString("vi-VN")} ₫
-                  </td>
-                  <td className="py-3">
-                    <button
-                      onClick={() => removeRow(item.id)}
-                      disabled={items.length === 1}
-                      className="p-2 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 disabled:cursor-not-allowed"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                          ) : filteredProducts.length === 0 ? (
+                            <option value="">-- Không có sản phẩm --</option>
+                          ) : (
+                            <>
+                              <option value="">-- Chọn sản phẩm --</option>
+                              {filteredProducts.map((p) => (
+                                <option key={p.id} value={p.id}>
+                                  {p.name || p.productName}
+                                </option>
+                              ))}
+                            </>
+                          )}
+                        </select>
+                      </td>
+                      <td className="py-3 pr-4">
+                        <input
+                          type="number"
+                          min={1}
+                          value={item.quantity}
+                          onChange={(e) =>
+                            updateItem(
+                              item.id,
+                              "quantity",
+                              Number(e.target.value),
+                            )
+                          }
+                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
+                        />
+                      </td>
+                      <td className="py-3 pr-4">
+                        <input
+                          type="number"
+                          min={0}
+                          value={item.unitPrice}
+                          readOnly
+                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500"
+                        />
+                      </td>
+                      <td className="py-3 text-sm font-medium text-gray-700">
+                        {(item.quantity * item.unitPrice).toLocaleString(
+                          "vi-VN",
+                        )}{" "}
+                        ₫
+                      </td>
+                      <td className="py-3">
+                        <button
+                          onClick={() => removeRow(item.id)}
+                          disabled={items.length === 1}
+                          className="p-2 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-        <button
-          onClick={addRow}
-          disabled={!supplierId || filteredProducts.length === 0}
-          className="mt-4 w-full flex items-center justify-center gap-2 py-3 border border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-300 disabled:hover:text-gray-500 disabled:hover:bg-transparent"
-        >
-          <Plus size={16} /> Thêm dòng hàng hóa
-        </button>
+            <button
+              onClick={addRow}
+              disabled={!supplierId || filteredProducts.length === 0}
+              className="mt-4 w-full flex items-center justify-center gap-2 py-3 border border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-300 disabled:hover:text-gray-500 disabled:hover:bg-transparent"
+            >
+              <Plus size={16} /> Thêm dòng hàng hóa
+            </button>
 
-        <div className="mt-6 pt-5 border-t border-gray-100 flex justify-end">
-          <div className="text-right">
-            <p className="text-xs text-gray-400">Tổng giá trị phiếu nhập</p>
-            <p className="text-2xl font-semibold text-indigo-600">
-              {total.toLocaleString("vi-VN")} ₫
-            </p>
-          </div>
-        </div>
+            <div className="mt-6 pt-5 border-t border-gray-100 flex justify-end">
+              <div className="text-right">
+                <p className="text-xs text-gray-400">Tổng giá trị phiếu nhập</p>
+                <p className="text-2xl font-semibold text-indigo-600">
+                  {total.toLocaleString("vi-VN")} ₫
+                </p>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

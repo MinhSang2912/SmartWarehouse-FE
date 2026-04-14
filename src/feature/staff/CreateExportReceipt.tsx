@@ -119,7 +119,7 @@ export default function CreateExportReceipt() {
   const generateExportCode = () => {
     const now = new Date();
     const dateStr =
-      now.getFullYear().toString() +
+      now.getFullYear().toString().slice(-2) +
       (now.getMonth() + 1).toString().padStart(2, "0") +
       now.getDate().toString().padStart(2, "0");
     const randomStr = Math.floor(Math.random() * 1000)
