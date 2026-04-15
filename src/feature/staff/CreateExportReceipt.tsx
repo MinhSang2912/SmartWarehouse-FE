@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { Plus, Trash2, Save, AlertTriangle } from "lucide-react";
 import { exportApi } from "../../api/ExportApi";
 import { productApi } from "../../api/ProductApi";
@@ -206,7 +206,7 @@ export default function CreateExportReceipt() {
       {/* Cảnh báo tồn kho */}
       {hasOverflow && (
         <div className="flex items-center gap-2 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-700 text-sm">
-          <AlertTriangle size={16} className="flex-shrink-0" />
+          <AlertTriangle size={16} className="shrink-0" />
           Số lượng xuất vượt quá tồn kho. Vui lòng kiểm tra lại trước khi lưu.
         </div>
       )}

@@ -36,7 +36,6 @@ const statusConfig: Record<
 export default function InventoryTracking() {
   const [inventories, setInventories] = useState<any[]>([]);
   const [warehouses, setWarehouses] = useState<any[]>([]);
-  const [product, setProduct] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,6 +46,7 @@ export default function InventoryTracking() {
   const fetchData = async () => {
     setLoading(true);
     setError(null);
+
     try {
       const [invRes, wRes, pRes] = await Promise.all([
         inventoryApi.getInventories(),
@@ -56,32 +56,56 @@ export default function InventoryTracking() {
 
       const allInventories = invRes.data || invRes || [];
       const allWarehouses = wRes.data || wRes || [];
-      const allProduct = pRes.data || pRes || [];
+      const allProducts = pRes.data || pRes || [];
 
-      // Tạo Map để tra cứu nhanh isActive của warehouse và product
+      // Tạo Map để tra cứu nhanh
       const warehouseMap = new Map(
         allWarehouses.map((w: any) => [String(w.id), w.isActive]),
       );
+
       const productMap = new Map(
-        allProduct.map((p: any) => [String(p.id), p.isActive]),
+        allProducts.map((p: any) => [
+          String(p.id),
+          {
+            isActive: p.isActive === true,
+            hasSupplier: p.supplier === true || p.hasSupplier === true || false,
+          },
+        ]),
       );
 
-      // Lọc inventory: cả inventory và warehouse, product của nó đều phải isActive = true
+      // ==================== LOGIC LỌC MỚI ====================
       const activeInventories = allInventories.filter((inv: any) => {
         const invActive = inv.isActive === true;
+
         const warehouseId = String(inv.warehouseId || inv.warehouse?.id || "");
         const productId = String(inv.productId || inv.product?.id || "");
 
         const warehouseActive = warehouseMap.get(warehouseId) === true;
-        const productActive = productMap.get(productId) === true;
 
-        return invActive && warehouseActive && productActive;
+        const productInfo = productMap.get(productId) as
+          | { isActive: boolean; hasSupplier: boolean }
+          | undefined;
+        const productActive = productInfo?.isActive === true;
+        const hasSupplier = productInfo?.hasSupplier === true;
+
+        const quantity = inv.quantity ?? inv.stock ?? 0;
+
+        // Điều kiện Supplier mới:
+        // - Nếu có supplier (true) → luôn hiển thị (kể cả quantity = 0)
+        // - Nếu không có supplier (false) → chỉ hiển thị khi quantity > 0
+        const supplierCondition = hasSupplier ? true : quantity >= 0;
+
+        return (
+          invActive && warehouseActive && productActive && supplierCondition
+        );
       });
+      // ======================================================
 
-      // Chỉ giữ lại các warehouse có isActive = true (dùng cho dropdown filter)
+      // Lọc warehouse đang hoạt động để hiển thị trong dropdown
       const activeWarehouses = allWarehouses.filter(
         (w: any) => w.isActive === true || w.isActive === "true",
       );
+
       setInventories(activeInventories);
       setWarehouses(activeWarehouses);
     } catch (err: any) {
@@ -97,14 +121,16 @@ export default function InventoryTracking() {
     fetchData();
   }, []);
 
+  // Lọc dữ liệu theo search, kho và trạng thái
   const filtered = inventories.filter((inv: any) => {
     const productName = (
       inv.productName ||
       inv.product?.name ||
       ""
     ).toLowerCase();
+
     const warehouseId = String(inv.warehouseId || inv.warehouse?.id || "");
-    const quantity = inv.quantity ?? 0;
+    const quantity = inv.quantity ?? inv.stock ?? 0;
     const minQuantity = inv.minQuantity ?? inv.minStock ?? 0;
     const status = getStatus(quantity, minQuantity);
 
@@ -116,6 +142,7 @@ export default function InventoryTracking() {
     return matchSearch && matchWarehouse && matchStatus;
   });
 
+  // Đếm số lượng theo trạng thái
   const countByStatus = (s: StockStatus) =>
     inventories.filter((inv: any) => {
       const q = inv.quantity ?? inv.stock ?? 0;
@@ -262,7 +289,7 @@ export default function InventoryTracking() {
                 </tr>
               ) : (
                 filtered.map((inv: any, idx: number) => {
-                  const quantity = inv.quantity ?? 0;
+                  const quantity = inv.quantity ?? inv.stock ?? 0;
                   const minQuantity = inv.minQuantity ?? inv.minStock ?? 0;
                   const status = getStatus(quantity, minQuantity);
                   const cfg = statusConfig[status];
