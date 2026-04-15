@@ -1,7 +1,7 @@
 import { axiosClient } from "./axiosClient";
 
 export const importApi = {
-  getImports: () => axiosClient.get("/imports"),
+  getImports: (params?: any) => axiosClient.get("/imports", { params }),
   createImport: (data: any) => axiosClient.post("/imports", data),
   updateImport: (id: number, data: any) =>
     axiosClient.patch(`/imports/${id}`, data),
