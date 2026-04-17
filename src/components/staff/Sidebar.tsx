@@ -1,3 +1,4 @@
+import { useAuthStore } from "../../store/authStore";
 import {
   LayoutDashboard,
   ClipboardPlus,
@@ -57,13 +58,17 @@ const menuItems: MenuItem[] = [
     key: "stock-alerts",
     label: "Thông báo hàng tồn kho",
     icon: <BellRing size={16} />,
-    badge: 3,
   },
 ];
 
 export default function Sidebar({ activeMenu, onMenuChange }: SidebarProps) {
+  // Lấy username trực tiếp từ Zustand store
+  const { user } = useAuthStore();
+
+  const displayName = user?.username || "Người dùng";
+
   return (
-    <div className="w-60 bg-white shadow-md flex flex-col flex-shrink-0 h-screen">
+    <div className="w-60 bg-white shadow-md flex flex-col shrink-0 h-screen">
       {/* Brand */}
       <div className="px-5 py-4 border-b border-gray-100">
         <div className="flex items-center gap-3">
@@ -95,7 +100,7 @@ export default function Sidebar({ activeMenu, onMenuChange }: SidebarProps) {
             }`}
           >
             <span
-              className={`flex-shrink-0 ${
+              className={`shrink-0 ${
                 activeMenu === item.key ? "text-indigo-600" : "text-gray-400"
               }`}
             >
@@ -111,15 +116,15 @@ export default function Sidebar({ activeMenu, onMenuChange }: SidebarProps) {
         ))}
       </nav>
 
-      {/* User info */}
+      {/* User info - LẤY TỪ ZUSTAND STORE */}
       <div className="px-3 py-3 border-t border-gray-100">
         <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-gray-50">
-          <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
+          <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white text-xs font-semibold shrink-0">
             NV
           </div>
           <div className="overflow-hidden">
             <p className="text-xs font-medium text-gray-800 truncate">
-              Nguyễn Văn A
+              {displayName}
             </p>
             <p className="text-xs text-gray-400">Nhân viên kho</p>
           </div>

@@ -418,7 +418,7 @@ export default function ReceiptHistory() {
               <h4 className="text-sm font-bold text-gray-700 mb-4">
                 📦 Danh sách mặt hàng
               </h4>
-              <div className="border rounded-xl overflow-hidden border-gray-100 max-h-[250px] overflow-y-auto">
+              <div className="border rounded-xl overflow-hidden border-gray-100 max-h-62.5 overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-gray-500 sticky top-0">
                     <tr className="text-left">

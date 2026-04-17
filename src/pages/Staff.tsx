@@ -10,6 +10,7 @@ type MenuType =
   | "receipt-history"
   | "stock-alerts";
 
+const DashBoard = lazy(() => import("../feature/staff/Dashboard"));
 const CreateImportReceipt = lazy(
   () => import("../feature/staff/CreateImportReceipt"),
 );
@@ -47,11 +48,7 @@ export default function StaffHome() {
       case "stock-alerts":
         return <StockAlerts />;
       case "dashboard":
-        return (
-          <div className="text-center py-12 text-gray-500">
-            Chào mừng đến với Dashboard Nhân viên kho
-          </div>
-        );
+        return <DashBoard />;
       default:
         return (
           <div className="text-center py-12 text-gray-500">

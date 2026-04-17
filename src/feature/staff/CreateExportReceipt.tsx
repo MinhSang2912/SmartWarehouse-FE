@@ -63,7 +63,6 @@ export default function CreateExportReceipt() {
         setLoadingProducts(false);
       }
     };
-
     fetchProductsByWarehouse();
   }, [warehouseId]);
 
