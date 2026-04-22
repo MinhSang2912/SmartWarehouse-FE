@@ -245,10 +245,6 @@ export default function Dashboard() {
   const selectedWarehouseName =
     warehouses.find((w) => w.id === selectedWarehouse)?.name || "Chọn kho";
 
-  const currentMonthName = new Intl.DateTimeFormat("vi-VN", {
-    month: "long",
-  }).format(new Date(2026, selectedMonth - 1));
-
   // ==================== RENDER ====================
   return (
     <div className="space-y-6">

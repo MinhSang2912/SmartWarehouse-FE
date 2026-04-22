@@ -11,6 +11,7 @@ type MenuType =
   | "suppliers"
   | "inventories";
 
+const DashBoard = lazy(() => import("../feature/admin/Dashboard"));
 const UserManagement = lazy(() => import("../feature/admin/UserManagement"));
 const ProductManagement = lazy(
   () => import("../feature/admin/ProductManagement"),
@@ -56,11 +57,7 @@ export default function AdminHome() {
       case "inventories":
         return <InventoryManagement />;
       case "dashboard":
-        return (
-          <div className="text-center py-12 text-gray-500">
-            Chào mừng đến với Dashboard Tổng quan
-          </div>
-        );
+        return <DashBoard />;
       default:
         return (
           <div className="text-center py-12 text-gray-500">

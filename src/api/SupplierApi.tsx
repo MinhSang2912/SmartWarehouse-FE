@@ -5,6 +5,10 @@ export const supplierApi = {
     const res = await axiosClient.get("/suppliers");
     return res.data;
   },
+  getSupplierById: async (id: number) => {
+    const res = await axiosClient.get(`/suppliers/${id}`);
+    return res.data;
+  },
   createSupplier: async (data: any) => {
     const res = await axiosClient.post("/suppliers", data);
     return res.data;

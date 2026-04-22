@@ -7,7 +7,7 @@ import {
 import Login from "./pages/Login";
 import AdminHome from "./pages/Admin";
 import StaffHome from "./pages/Staff";
-// import ManagerHome from "./pages/Manager";
+import ManagerHome from "./pages/Manager";
 import ProtectedRoute from "./components/ProtectedRoute";
 import { useAuthStore } from "./store/authStore";
 import type { UserRole } from "./store/authStore";
@@ -57,15 +57,15 @@ export default function App() {
           }
         />
 
-        {/* Manager — bỏ comment khi có trang Manager */}
-        {/* <Route
+        {/* Manager*/}
+        <Route
           path="/manager/*"
           element={
             <ProtectedRoute allowedRoles={["manager"]}>
               <ManagerHome />
             </ProtectedRoute>
           }
-        /> */}
+        />
 
         {/* 404 */}
         <Route path="*" element={<Navigate to="/" replace />} />
