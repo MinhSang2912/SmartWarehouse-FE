@@ -72,7 +72,7 @@ export default function ReceiptHistory() {
         user: item.userName || item.user?.fullName || "—",
         warehouse: item.warehouseName || "—",
         description: item.description || item.note || "—",
-        status: (item.status || "pending").toLowerCase(),
+        status: (item.status || item.status || "pending").toLowerCase(),
         raw: item,
       });
 
@@ -121,7 +121,7 @@ export default function ReceiptHistory() {
       color: "bg-red-100 text-red-700 border-red-300",
     },
     rejected: {
-      text: "Thất bại",
+      text: "Từ chối",
       color: "bg-red-100 text-red-700 border-red-300",
     },
   };

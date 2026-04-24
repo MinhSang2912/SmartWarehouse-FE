@@ -14,14 +14,12 @@ interface ImportItem {
 }
 
 interface Product {
-  id: number;
-  name?: string;
-  productName?: string;
+  id: string; // UUID string
+  name: string;
+  sku?: string;
   price?: number;
-  unitPrice?: number;
-  supplierId?: number | string;
-  supplier_id?: number | string;
-  supplier?: string | { id?: number; name?: string };
+  unit?: string;
+  supplierName?: string; // Quan trọng: dùng field này để lọc
   isActive?: boolean;
 }
 
@@ -32,7 +30,7 @@ interface Warehouse {
 }
 
 interface Supplier {
-  id: number;
+  id: number | string;
   name?: string;
   supplierName?: string;
   isActive?: boolean;
@@ -55,12 +53,13 @@ export default function CreateImportReceipt() {
   const [receiverName, setReceiverName] = useState(user?.username || "");
   const [carrierName, setCarrierName] = useState("");
   const [approverName, setApproverName] = useState("");
+
   const [items, setItems] = useState<ImportItem[]>([
     { id: Date.now(), productId: "", quantity: 1, unitPrice: 0 },
   ]);
   const [submitting, setSubmitting] = useState(false);
 
-  // Tải dữ liệu dropdown khi mount
+  // Tải dữ liệu dropdown khi component mount
   useEffect(() => {
     const fetchDropdowns = async () => {
       try {
@@ -88,8 +87,7 @@ export default function CreateImportReceipt() {
     fetchDropdowns();
   }, []);
 
-  // Lọc sản phẩm theo nhà cung cấp đang chọn
-  // API trả về product.supplier là string tên NCC (vd: "Công ty TNHH...")
+  // Lọc sản phẩm theo nhà cung cấp (dùng supplierName)
   const filteredProducts = useMemo(() => {
     if (!supplierId) return [];
 
@@ -98,7 +96,7 @@ export default function CreateImportReceipt() {
     );
     if (!selectedSupplier) return [];
 
-    const selectedName = (
+    const supplierName = (
       selectedSupplier.name ||
       selectedSupplier.supplierName ||
       ""
@@ -107,26 +105,12 @@ export default function CreateImportReceipt() {
       .toLowerCase();
 
     return products.filter((p) => {
-      if (!p.supplier) return false;
-
-      // Trường hợp supplier là string tên
-      if (typeof p.supplier === "string") {
-        return p.supplier.trim().toLowerCase() === selectedName;
-      }
-
-      // Trường hợp supplier là object { id, name }
-      if (typeof p.supplier === "object") {
-        const obj = p.supplier as { id?: number; name?: string };
-        if (obj.id !== undefined) return String(obj.id) === String(supplierId);
-        if (obj.name !== undefined)
-          return obj.name.trim().toLowerCase() === selectedName;
-      }
-
-      return false;
+      if (!p.supplierName) return false;
+      return p.supplierName.trim().toLowerCase() === supplierName;
     });
   }, [products, supplierId, suppliers]);
 
-  // Tạo mã phiếu tự động theo ngày + timestamp
+  // Tạo mã phiếu nhập tự động
   const generateImportCode = (): string => {
     const now = new Date();
     const dateStr =
@@ -139,7 +123,7 @@ export default function CreateImportReceipt() {
     return `IM-${dateStr}-${randomStr}`;
   };
 
-  // Thêm dòng hàng hóa mới
+  // Thêm dòng hàng hóa
   const addRow = () => {
     setItems((prev) => [
       ...prev,
@@ -147,13 +131,13 @@ export default function CreateImportReceipt() {
     ]);
   };
 
-  // Xóa dòng hàng hóa (không cho xóa nếu chỉ còn 1 dòng)
+  // Xóa dòng hàng hóa
   const removeRow = (id: number) => {
     if (items.length === 1) return;
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
-  // Cập nhật field của dòng hàng hóa; tự điền đơn giá khi chọn sản phẩm
+  // Cập nhật thông tin một item
   const updateItem = (
     id: number,
     field: keyof ImportItem,
@@ -162,12 +146,13 @@ export default function CreateImportReceipt() {
     setItems((prev) =>
       prev.map((i) => {
         if (i.id !== id) return i;
+
         const newItem = { ...i, [field]: value };
 
+        // Tự động điền đơn giá khi chọn sản phẩm
         if (field === "productId" && value) {
           const found = products.find((p) => String(p.id) === String(value));
-          // Ưu tiên unitPrice, fallback sang price (tùy API)
-          newItem.unitPrice = found?.unitPrice ?? found?.price ?? 0;
+          newItem.unitPrice = found?.price ?? 0;
         }
 
         return newItem;
@@ -175,19 +160,19 @@ export default function CreateImportReceipt() {
     );
   };
 
-  // Tính tổng giá trị phiếu
+  // Tính tổng tiền
   const total = items.reduce(
     (sum, item) => sum + item.quantity * item.unitPrice,
     0,
   );
 
-  // Đổi NCC → reset danh sách hàng hóa
+  // Xử lý thay đổi nhà cung cấp → reset danh sách hàng
   const handleSupplierChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setSupplierId(e.target.value);
     setItems([{ id: Date.now(), productId: "", quantity: 1, unitPrice: 0 }]);
   };
 
-  // Validate và gửi phiếu nhập
+  // Gửi form
   const handleSubmit = async () => {
     if (!warehouseId || !supplierId) {
       alert("❌ Vui lòng chọn kho và nhà cung cấp");
@@ -201,6 +186,7 @@ export default function CreateImportReceipt() {
 
     const autoCode = generateImportCode();
     setSubmitting(true);
+
     try {
       const payload = {
         code: autoCode,
@@ -218,13 +204,13 @@ export default function CreateImportReceipt() {
           quantity: i.quantity,
         })),
       };
-      console.log(payload);
 
+      console.log("Payload:", payload);
       await importApi.createImport(payload);
 
       alert(`✅ Lập phiếu nhập kho thành công!\nMã phiếu: ${autoCode}`);
 
-      // Reset toàn bộ form
+      // Reset form
       setWarehouseId("");
       setSupplierId("");
       setDescription("");
@@ -457,7 +443,7 @@ export default function CreateImportReceipt() {
                               <option value="">-- Chọn sản phẩm --</option>
                               {filteredProducts.map((p) => (
                                 <option key={p.id} value={p.id}>
-                                  {p.name || p.productName}
+                                  {p.name}
                                 </option>
                               ))}
                             </>
@@ -512,7 +498,7 @@ export default function CreateImportReceipt() {
             <button
               onClick={addRow}
               disabled={!supplierId || filteredProducts.length === 0}
-              className="mt-4 w-full flex items-center justify-center gap-2 py-3 border border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-gray-300 disabled:hover:text-gray-500 disabled:hover:bg-transparent"
+              className="mt-4 w-full flex items-center justify-center gap-2 py-3 border border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40"
             >
               <Plus size={16} /> Thêm dòng hàng hóa
             </button>

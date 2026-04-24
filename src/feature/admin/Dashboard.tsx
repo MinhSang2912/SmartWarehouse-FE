@@ -79,11 +79,14 @@ export default function AdminDashboard() {
       const lowStock = inventories.filter((inv: any) => {
         const qty = inv.quantity ?? inv.stock ?? 0;
         const min = inv.minQuantity ?? inv.minStock ?? 0;
-        return min > 0 && qty < min && qty > 0;
+        const isActive = inv.productIsActive;
+        return min > 0 && qty < min && qty > 0 && isActive;
       });
-      const outOfStock = inventories.filter(
-        (inv: any) => (inv.quantity ?? inv.stock ?? 0) === 0,
-      );
+      const outOfStock = inventories.filter((inv: any) => {
+        const qty = inv.quantity;
+        const isActive = inv.productIsActive;
+        return qty === 0 && isActive;
+      });
       const pending = (arr: any[]) =>
         arr.filter((r: any) => !r.status || r.status === "Chờ duyệt").length;
 
@@ -158,10 +161,7 @@ export default function AdminDashboard() {
       icon: <ArrowDownToLine size={18} />,
       color: "text-blue-600",
       iconBg: "bg-blue-50",
-      sub:
-        stats.pendingImports > 0
-          ? `${stats.pendingImports} chờ duyệt`
-          : "Tất cả đã xử lý",
+      sub: "phiếu ",
     },
     {
       label: "Phiếu xuất",
@@ -169,10 +169,7 @@ export default function AdminDashboard() {
       icon: <ArrowUpFromLine size={18} />,
       color: "text-amber-600",
       iconBg: "bg-amber-50",
-      sub:
-        stats.pendingExports > 0
-          ? `${stats.pendingExports} chờ duyệt`
-          : "Tất cả đã xử lý",
+      sub: "phiếu ",
     },
     {
       label: "Sản phẩm",
@@ -343,9 +340,6 @@ export default function AdminDashboard() {
                   Kho
                 </th>
                 <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2.5">
-                  NCC
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2.5">
                   Ngày
                 </th>
                 <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2.5">
@@ -375,17 +369,14 @@ export default function AdminDashboard() {
               ) : (
                 recentImports.map((imp: any) => (
                   <tr
-                    key={imp.id}
+                    key={imp.code}
                     className="hover:bg-gray-50 transition-colors"
                   >
                     <td className="px-4 py-2.5 font-mono text-xs text-gray-400">
-                      #{imp.id}
+                      #{imp.code}
                     </td>
                     <td className="px-4 py-2.5 text-xs text-gray-700 max-w-20 truncate">
                       {imp.warehouseName || imp.warehouse?.name || "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs text-gray-500 max-w-20 truncate">
-                      {imp.supplierName || imp.supplier?.name || "—"}
                     </td>
                     <td className="px-4 py-2.5 text-xs text-gray-400">
                       {formatDate(imp.createdAt)}
@@ -400,7 +391,7 @@ export default function AdminDashboard() {
                               : "bg-gray-100 text-gray-500"
                         }`}
                       >
-                        {imp.status || "Chờ duyệt"}
+                        {imp.statusdisplay || "Chờ duyệt"}
                       </span>
                     </td>
                   </tr>
@@ -433,9 +424,6 @@ export default function AdminDashboard() {
                   Kho
                 </th>
                 <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2.5">
-                  Người nhận
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2.5">
                   Ngày
                 </th>
                 <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2.5">
@@ -465,17 +453,14 @@ export default function AdminDashboard() {
               ) : (
                 recentExports.map((exp: any) => (
                   <tr
-                    key={exp.id}
+                    key={exp.code}
                     className="hover:bg-gray-50 transition-colors"
                   >
                     <td className="px-4 py-2.5 font-mono text-xs text-gray-400">
-                      #{exp.id}
+                      #{exp.code}
                     </td>
                     <td className="px-4 py-2.5 text-xs text-gray-700 max-w-20 truncate">
                       {exp.warehouseName || exp.warehouse?.name || "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs text-gray-500 max-w-20 truncate">
-                      {exp.receiverName || exp.receiver || "—"}
                     </td>
                     <td className="px-4 py-2.5 text-xs text-gray-400">
                       {formatDate(exp.createdAt)}
@@ -490,7 +475,7 @@ export default function AdminDashboard() {
                               : "bg-gray-100 text-gray-500"
                         }`}
                       >
-                        {exp.status || "Chờ duyệt"}
+                        {exp.statusdisplay || "Chờ duyệt"}
                       </span>
                     </td>
                   </tr>

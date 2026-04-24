@@ -34,15 +34,15 @@ const StaffManagement = lazy(
 export default function ManagerHome() {
   const [activeMenu, setActiveMenu] = useState<ManagerMenuType>("dashboard");
 
-  const titles: Record<ManagerMenuType, string> = {
-    dashboard: "Tổng quan",
-    "approve-receipts": "Duyệt phiếu nhập / xuất",
-    products: "Quản lý sản phẩm",
-    categories: "Quản lý danh mục",
-    suppliers: "Quản lý nhà cung cấp",
-    inventory: "Báo cáo & Tồn kho",
-    staff: "Quản lý nhân viên",
-  };
+  // const titles: Record<ManagerMenuType, string> = {
+  //   dashboard: "Tổng quan",
+  //   "approve-receipts": "Duyệt phiếu nhập / xuất",
+  //   products: "Quản lý sản phẩm",
+  //   categories: "Quản lý danh mục",
+  //   suppliers: "Quản lý nhà cung cấp",
+  //   inventory: "Báo cáo & Tồn kho",
+  //   staff: "Quản lý nhân viên",
+  // };
 
   const renderContent = () => {
     switch (activeMenu) {
@@ -73,7 +73,7 @@ export default function ManagerHome() {
     <div className="min-h-screen bg-gray-50 flex overflow-hidden">
       <Sidebar activeMenu={activeMenu} onMenuChange={setActiveMenu} />
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Header title={titles[activeMenu]} />
+        <Header />
         <main className="flex-1 p-6 overflow-auto">
           <Suspense
             fallback={

@@ -130,7 +130,7 @@ export default function DataTable({
                     return (
                       <td
                         key={col.key}
-                        className={`px-6 py-5 text-base text-gray-700 break-words ${
+                        className={`px-6 py-5 text-base text-gray-700 wrap-break-word ${
                           isId ? "text-center font-mono text-sm w-16" : ""
                         }`}
                       >

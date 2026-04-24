@@ -19,7 +19,7 @@ export default function ProductDetailModal({
     <div className="fixed inset-0 bg-black/30 backdrop-blur-md flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-6 py-5 flex items-center justify-between">
+        <div className="bg-linear-to-r from-blue-600 to-indigo-600 text-white px-6 py-5 flex items-center justify-between">
           <div>
             <div className="text-sm opacity-80">Sản phẩm #{product.index}</div>
             <h2 className="text-xl font-semibold">Chi tiết sản phẩm</h2>

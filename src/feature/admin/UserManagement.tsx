@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
-import DataTable from "../../components/admin/DataTable";
+import { Search, Plus, Pencil, Trash2, RefreshCw } from "lucide-react";
 import { userApi } from "../../api/UserApi";
 import AdminModalForm from "../../components/admin/ModalForm";
+import DataTable from "../../components/admin/DataTable";
 
 export default function UserManagement() {
   const [users, setUsers] = useState<any[]>([]);
@@ -11,27 +12,33 @@ export default function UserManagement() {
   const [editingUser, setEditingUser] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // Lấy danh sách người dùng
   const fetchUsers = async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await userApi.getUsers();
-      const data = res.data || res;
+      const data = res.data || res || [];
 
       const mapped = data.map((u: any) => ({
         id: u.id,
         username: u.username || "Không có",
+        fullName: u.fullName || "Không có",
         email: u.email || "Không có",
         phone: u.phone || "Không có",
         dateofBirth: u.dateOfBirth
           ? new Date(u.dateOfBirth).toLocaleDateString("vi-VN")
           : "Không có",
-        role: u.role,
+        roleName:
+          u.roleName ||
+          (u.roleId === 1 ? "Admin" : u.roleId === 2 ? "Quản lý" : "Nhân viên"),
+        isActive: u.isActive ?? true,
         status: u.isActive ? "Hoạt động" : "Không hoạt động",
       }));
+
       setUsers(mapped);
     } catch (err: any) {
-      setError(" ❌ " + (err.response?.data?.message || "Lỗi tải người dùng"));
+      setError("❌ " + (err.response?.data?.message || "Lỗi tải người dùng"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -47,16 +54,19 @@ export default function UserManagement() {
     setIsModalOpen(true);
   };
 
+  // Kiểm tra có phải Admin không
   const isAdmin = (user: any) => {
-    return user.role && user.role.toLowerCase() === "admin";
+    return user.roleName === "Admin";
   };
+
+  // Kiểm tra có được phép chỉnh sửa / xóa không
   const canModify = (user: any) => {
     return user.isActive === true && !isAdmin(user);
   };
 
   const handleEdit = (row: any) => {
     if (!canModify(row)) {
-      alert(" ❌ Bạn không thể chỉnh sửa người dùng này!");
+      alert("❌ Bạn không thể chỉnh sửa người dùng này!");
       return;
     }
 
@@ -65,15 +75,15 @@ export default function UserManagement() {
     setIsModalOpen(true);
   };
 
+  // Chuẩn bị dữ liệu cho form chỉnh sửa
   const prepareUserDataForForm = (row: any) => {
-    // 1. Hàm phụ trợ chuyển "Không có" thành null
-    const sanitize = (val: any) => (val === "Không có" ? null : val);
+    const sanitize = (val: any) =>
+      val === "— " || val === "Không có" ? null : val;
 
-    // 2. Chuyển đổi định dạng ngày từ dd/mm/yyyy sang yyyy-mm-dd để input date hiểu
     const formatDate = (dateStr: string) => {
-      if (!dateStr || dateStr === "Không có") return null;
+      if (!dateStr || dateStr === "—") return "";
       const parts = dateStr.split("/");
-      if (parts.length !== 3) return null;
+      if (parts.length !== 3) return "";
       const [day, month, year] = parts;
       return `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
     };
@@ -81,33 +91,38 @@ export default function UserManagement() {
     return {
       ...row,
       username: sanitize(row.username),
+      fullName: sanitize(row.fullName),
       email: sanitize(row.email),
       phone: sanitize(row.phone),
       dateofBirth: formatDate(row.dateofBirth),
-      roleId: row.role ? (row.role === "Manager" ? "2" : "3") : null,
+      roleId:
+        row.roleName === "Quản lý"
+          ? "2"
+          : row.roleName === "Nhân viên"
+            ? "3"
+            : "",
     };
   };
 
   const handleSubmit = async (data: any) => {
     setSubmitting(true);
     try {
-      // Xây dựng payload đúng chuẩn gửi backend
       const payload = {
         username: data.username,
-        password: data.password,
+        password: data.password || undefined,
         fullName: data.fullName || null,
         email: data.email || null,
         phone: data.phone || null,
-        dateOfBirth: data.DateOfBirth || null,
-        roleId: data.roleId,
+        dateOfBirth: data.dateofBirth || null,
+        roleId: Number(data.roleId),
       };
 
       if (editingUser?.id) {
         await userApi.updateUser(editingUser.id, payload);
-        alert(" ✅ Cập nhật người dùng thành công!");
+        alert("✅ Cập nhật người dùng thành công!");
       } else {
         await userApi.createUser(payload);
-        alert(" ✅ Thêm người dùng thành công!");
+        alert("✅ Thêm người dùng thành công!");
       }
 
       setIsModalOpen(false);
@@ -118,7 +133,7 @@ export default function UserManagement() {
         err.response?.data?.message ||
         err.response?.data?.title ||
         "Lỗi khi lưu người dùng";
-      alert(" ❌ " + msg);
+      alert("❌ " + msg);
     } finally {
       setSubmitting(false);
     }
@@ -126,25 +141,24 @@ export default function UserManagement() {
 
   const handleDelete = async (row: any) => {
     if (!canModify(row)) {
-      alert(" ❌ Bạn không thể xóa người dùng này!");
+      alert("❌ Bạn không thể xóa người dùng này!");
       return;
     }
 
-    if (window.confirm(`Bạn có chắc muốn xóa người dùng "${row.name}"?`)) {
+    if (window.confirm(`Bạn có chắc muốn xóa người dùng "${row.username}"?`)) {
       try {
         await userApi.deleteUser(row.id);
-        alert(" ✅ Xóa người dùng thành công!");
+        alert("✅ Xóa người dùng thành công!");
         fetchUsers();
       } catch (err: any) {
-        console.error(err);
         const msg = err.response?.data?.message || "Lỗi khi xóa người dùng";
-        alert(msg);
+        alert("❌ " + msg);
       }
     }
   };
 
   return (
-    <div>
+    <div className="space-y-5">
       <div className="flex justify-between items-center mb-6">
         <div className="flex gap-3">
           <button
@@ -168,10 +182,11 @@ export default function UserManagement() {
         columns={[
           { key: "id", label: "ID" },
           { key: "username", label: "Tên" },
+          { key: "fullName", label: "Họ và tên" },
           { key: "email", label: "Email" },
           { key: "dateofBirth", label: "Ngày sinh" },
           { key: "phone", label: "Số điện thoại" },
-          { key: "role", label: "Vai trò" },
+          { key: "roleName", label: "Vai trò" },
           { key: "status", label: "Trạng thái" },
         ]}
         data={users}
@@ -215,7 +230,7 @@ export default function UserManagement() {
             required: false,
           },
           {
-            key: "DateOfBirth",
+            key: "dateofBirth",
             label: "Ngày sinh",
             type: "date",
             required: false,
@@ -227,7 +242,7 @@ export default function UserManagement() {
             required: true,
             options: [
               { value: "2", label: "Quản lý" },
-              { value: "3", label: "Người dùng" },
+              { value: "3", label: "Nhân viên" },
             ],
           },
         ]}

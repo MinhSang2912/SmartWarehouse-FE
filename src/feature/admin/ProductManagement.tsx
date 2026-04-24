@@ -36,11 +36,11 @@ export default function ProductManagement() {
         sku: p.sku || "Không có",
         name: p.name || "Không có",
         description: p.description || "Không có",
-        category: p.category || "Không có",
+        category: p.categoryName || "Không có",
         minThreshold: p.minThreshold || 0,
         unit: p.unit || "Cái",
         price: p.price || 0,
-        supplier: p.supplier || p.supllier || "Không có",
+        supplier: p.supplierName || "Không có",
         status: p.isActive ? "Hoạt động" : "Không hoạt động",
         isActive: p.isActive,
       }));
