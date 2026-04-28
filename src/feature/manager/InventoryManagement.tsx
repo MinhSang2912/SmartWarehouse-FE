@@ -1,5 +1,12 @@
 import { useState, useEffect } from "react";
-import { Search, RefreshCw, BarChart3, AlertTriangle } from "lucide-react";
+import {
+  Search,
+  RefreshCw,
+  BarChart3,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 
 import { inventoryApi } from "../../api/InventoryApi";
 import { warehouseApi } from "../../api/WarehouseApi";
@@ -41,6 +48,11 @@ export default function InventoryManagement() {
   const [search, setSearch] = useState("");
   const [warehouseFilter, setWarehouseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+
+  // Phân trang
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 5;
+
   const [editingRow, setEditingRow] = useState<any>(null);
   const [editQty, setEditQty] = useState("");
   const [editMin, setEditMin] = useState("");
@@ -54,8 +66,26 @@ export default function InventoryManagement() {
         inventoryApi.getInventories(),
         warehouseApi.getWarehouses(),
       ]);
-      setInventories(invRes.data || invRes);
-      setWarehouses(wRes.data || wRes);
+
+      const allInventories = invRes.data || invRes || [];
+      const allWarehouses = wRes.data || wRes || [];
+
+      const activeWarehouses = allWarehouses.filter(
+        (w: any) => w.isActive === true || w.isActive === "true",
+      );
+      const activeInventories = allInventories.filter((inv: any) => {
+        const invActive = inv.isActive === true;
+        const warehouseActive = inv.warehouseIsActive;
+        const productIsActive = inv.productIsActive;
+        const qty = inv.quantity;
+        return (
+          (invActive && warehouseActive && productIsActive) ||
+          (qty == 0 && warehouseActive && productIsActive)
+        );
+      });
+
+      setInventories(activeInventories);
+      setWarehouses(activeWarehouses);
     } catch (err: any) {
       setError("❌ " + (err.response?.data?.message || "Lỗi tải dữ liệu"));
     } finally {
@@ -66,6 +96,18 @@ export default function InventoryManagement() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  // Mặc định chọn kho đầu tiên (trong danh sách kho active)
+  useEffect(() => {
+    if (warehouses.length > 0 && warehouseFilter === "all") {
+      setWarehouseFilter(String(warehouses[0].id));
+    }
+  }, [warehouses]);
+
+  // Reset trang về 1 khi thay đổi filter
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, warehouseFilter, statusFilter]);
 
   const handleEdit = (inv: any) => {
     setEditingRow(inv);
@@ -105,6 +147,33 @@ export default function InventoryManagement() {
       (statusFilter === "all" || s === statusFilter)
     );
   });
+
+  // Phân trang
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const paginatedInventories = filtered.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
+  const getPageNumbers = (): (number | string)[] => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages: (number | string)[] = [];
+    const delta = 2;
+    pages.push(1);
+    if (currentPage - delta > 2) pages.push("...");
+    for (
+      let i = Math.max(2, currentPage - delta);
+      i <= Math.min(totalPages - 1, currentPage + delta);
+      i++
+    ) {
+      pages.push(i);
+    }
+    if (currentPage + delta < totalPages - 1) pages.push("...");
+    if (totalPages > 1) pages.push(totalPages);
+    return pages;
+  };
 
   const total = inventories.length;
   const lowCount = inventories.filter(
@@ -256,7 +325,7 @@ export default function InventoryManagement() {
                     Đang tải...
                   </td>
                 </tr>
-              ) : filtered.length === 0 ? (
+              ) : paginatedInventories.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}
@@ -266,7 +335,7 @@ export default function InventoryManagement() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((inv: any, idx: number) => {
+                paginatedInventories.map((inv: any, idx: number) => {
                   const qty = inv.quantity ?? inv.stock ?? 0;
                   const min = inv.minQuantity ?? inv.minStock ?? 0;
                   const s = getStatus(qty, min);
@@ -333,6 +402,61 @@ export default function InventoryManagement() {
             </tbody>
           </table>
         </div>
+
+        {/* Phân trang */}
+        {!loading && filtered.length > 0 && (
+          <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between text-sm">
+            <div className="text-gray-500">
+              Hiển thị{" "}
+              <span className="font-medium">
+                {(currentPage - 1) * PAGE_SIZE + 1} -{" "}
+                {Math.min(currentPage * PAGE_SIZE, filtered.length)}
+              </span>{" "}
+              của <span className="font-medium">{filtered.length}</span> sản
+              phẩm
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+              >
+                <ChevronLeft size={16} />
+                Trước
+              </button>
+
+              {getPageNumbers().map((page, idx) => (
+                <button
+                  key={idx}
+                  onClick={() =>
+                    typeof page === "number" && setCurrentPage(page)
+                  }
+                  disabled={page === "..."}
+                  className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium transition-colors ${
+                    page === currentPage
+                      ? "bg-violet-600 text-white"
+                      : page === "..."
+                        ? "cursor-default text-gray-400"
+                        : "border border-gray-200 hover:bg-gray-50 text-gray-700"
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+              >
+                Sau <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Edit modal */}

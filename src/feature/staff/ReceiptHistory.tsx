@@ -7,9 +7,15 @@ import {
   Filter,
   Warehouse,
   Calendar,
+  X,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import { importApi } from "../../api/ImportApi";
 import { exportApi } from "../../api/ExportApi";
+
+import DeliverySuccessModal from "../../components/staff/DeliverySuccessModal";
+import DeliveryFailedModal from "../../components/staff/DeliveryFailedModal";
 
 type TabFilter = "all" | "import" | "export";
 
@@ -35,10 +41,14 @@ export default function ReceiptHistory() {
   const [filterStatus, setFilterStatus] = useState("");
   const [filterWarehouse, setFilterWarehouse] = useState("");
 
+  // Phân trang
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 5;
+
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
-  const [actionLoading, setActionLoading] = useState<
-    "success" | "failed" | null
-  >(null);
+
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [showFailedModal, setShowFailedModal] = useState(false);
 
   const buildParams = () => {
     const params: Record<string, string> = {};
@@ -53,7 +63,6 @@ export default function ReceiptHistory() {
     setError(null);
     try {
       const params = buildParams();
-
       const [impRes, expRes] = await Promise.all([
         tab === "export" ? Promise.resolve([]) : importApi.getImports(params),
         tab === "import" ? Promise.resolve([]) : exportApi.getExports(params),
@@ -72,7 +81,7 @@ export default function ReceiptHistory() {
         user: item.userName || item.user?.fullName || "—",
         warehouse: item.warehouseName || "—",
         description: item.description || item.note || "—",
-        status: (item.status || item.status || "pending").toLowerCase(),
+        status: (item.status || "pending").toLowerCase(),
         raw: item,
       });
 
@@ -84,18 +93,23 @@ export default function ReceiptHistory() {
         .filter((e: any) => e.id || e.code)
         .map((e: any) => toReceipt(e, "export"));
 
-      setReceipts(
-        [...imports, ...exports].sort(
-          (a, b) =>
-            new Date(b.createAt).getTime() - new Date(a.createAt).getTime(),
-        ),
+      const allReceipts = [...imports, ...exports].sort(
+        (a, b) =>
+          new Date(b.createAt).getTime() - new Date(a.createAt).getTime(),
       );
+
+      setReceipts(allReceipts);
+      setCurrentPage(1);
     } catch {
       setError("❌ Không thể lấy dữ liệu.");
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [tab, filterDate, filterStatus, filterWarehouse]);
 
   useEffect(() => {
     fetchData();
@@ -143,28 +157,47 @@ export default function ReceiptHistory() {
           minute: "2-digit",
         });
 
+  const totalPages = Math.ceil(receipts.length / PAGE_SIZE);
+  const paginatedReceipts = receipts.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
+  const getPageNumbers = (): (number | string)[] => {
+    if (totalPages <= 7)
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    const pages: (number | string)[] = [];
+    const delta = 2;
+    pages.push(1);
+    if (currentPage - delta > 2) pages.push("...");
+    for (
+      let i = Math.max(2, currentPage - delta);
+      i <= Math.min(totalPages - 1, currentPage + delta);
+      i++
+    ) {
+      pages.push(i);
+    }
+    if (currentPage + delta < totalPages - 1) pages.push("...");
+    if (totalPages > 1) pages.push(totalPages);
+    return pages;
+  };
+
   const uniqueWarehouses = [
     ...new Set(receipts.map((r) => r.warehouse).filter(Boolean)),
   ];
 
-  const handleDeliveryAction = async (action: "success" | "failed") => {
-    if (!selectedReceipt) return;
-    setActionLoading(action);
-    try {
-      const newStatus = action === "success" ? "completed" : "failed";
-      setReceipts((prev) =>
-        prev.map((r) =>
-          r.type === selectedReceipt.type && r.id === selectedReceipt.id
-            ? { ...r, status: newStatus }
-            : r,
-        ),
-      );
-      setSelectedReceipt(null);
-    } catch {
-      setError("Cập nhật trạng thái thất bại");
-    } finally {
-      setActionLoading(null);
-    }
+  const isApproved = selectedReceipt
+    ? normalize(selectedReceipt.status) === "approved"
+    : false;
+
+  const openDeliverySuccess = () => {
+    if (!isApproved) return;
+    setShowSuccessModal(true);
+  };
+
+  const openDeliveryFailed = () => {
+    if (!isApproved) return;
+    setShowFailedModal(true);
   };
 
   return (
@@ -255,6 +288,7 @@ export default function ReceiptHistory() {
             <option value="Approved">Chấp nhận</option>
             <option value="Completed">Hoàn thành</option>
             <option value="Failed">Thất bại</option>
+            <option value="Rejected">Từ chối</option>
           </select>
 
           <button
@@ -286,7 +320,7 @@ export default function ReceiptHistory() {
                 <th className="px-4 py-3 font-semibold">Ngày lập</th>
                 <th className="px-4 py-3 font-semibold">Kho</th>
                 <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th className="px-4 py-3 w-10"></th>
+                <th className="px-4 py-3 w-10" />
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -303,7 +337,7 @@ export default function ReceiptHistory() {
                   </td>
                 </tr>
               ) : (
-                receipts.map((r, idx) => (
+                paginatedReceipts.map((r, idx) => (
                   <tr
                     key={`${r.type}-${r.id}-${idx}`}
                     className="hover:bg-indigo-50/30 transition-colors"
@@ -343,10 +377,63 @@ export default function ReceiptHistory() {
             </tbody>
           </table>
         </div>
+
+        {/* Phân trang */}
+        {!loading && receipts.length > 0 && (
+          <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between text-sm">
+            <div className="text-gray-500">
+              Hiển thị{" "}
+              <span className="font-medium">
+                {(currentPage - 1) * PAGE_SIZE + 1} -{" "}
+                {Math.min(currentPage * PAGE_SIZE, receipts.length)}
+              </span>{" "}
+              của <span className="font-medium">{receipts.length}</span> phiếu
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+              >
+                <ChevronLeft size={16} /> Trước
+              </button>
+
+              {getPageNumbers().map((page, idx) => (
+                <button
+                  key={idx}
+                  onClick={() =>
+                    typeof page === "number" && setCurrentPage(page)
+                  }
+                  disabled={page === "..."}
+                  className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium transition-colors ${
+                    page === currentPage
+                      ? "bg-indigo-600 text-white"
+                      : page === "..."
+                        ? "cursor-default text-gray-400"
+                        : "border border-gray-200 hover:bg-gray-50 text-gray-700"
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+              >
+                Sau <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Modal */}
-      {selectedReceipt && (
+      {/* DETAIL MODAL */}
+      {selectedReceipt && !showSuccessModal && !showFailedModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
           onClick={() => setSelectedReceipt(null)}
@@ -362,9 +449,9 @@ export default function ReceiptHistory() {
               </h3>
               <button
                 onClick={() => setSelectedReceipt(null)}
-                className="text-gray-400 hover:text-gray-600 text-2xl w-10 h-10 flex items-center justify-center rounded-xl hover:bg-gray-100"
+                className="text-gray-400 hover:text-gray-600 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-100"
               >
-                ×
+                <X size={18} />
               </button>
             </div>
 
@@ -395,15 +482,27 @@ export default function ReceiptHistory() {
 
             <div className="px-6 pb-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm border-b border-dashed border-gray-100">
               {[
-                ["Người nhận", selectedReceipt.raw?.receiver],
+                [
+                  "Người nhận",
+                  selectedReceipt.raw?.receiver ||
+                    selectedReceipt.raw?.receiverName,
+                ],
                 [
                   "Ngày nhận",
                   selectedReceipt.raw?.receivedDate
                     ? formatDate(selectedReceipt.raw.receivedDate)
                     : "--",
                 ],
-                ["Vận chuyển", selectedReceipt.raw?.carrier],
-                ["Người duyệt", selectedReceipt.raw?.approver],
+                [
+                  "Vận chuyển",
+                  selectedReceipt.raw?.carrier ||
+                    selectedReceipt.raw?.carrierName,
+                ],
+                [
+                  "Người duyệt",
+                  selectedReceipt.raw?.approver ||
+                    selectedReceipt.raw?.approverName,
+                ],
               ].map(([label, val]) => (
                 <div key={label}>
                   <p className="text-gray-400 text-[10px] uppercase font-bold mb-1">
@@ -418,7 +517,7 @@ export default function ReceiptHistory() {
               <h4 className="text-sm font-bold text-gray-700 mb-4">
                 📦 Danh sách mặt hàng
               </h4>
-              <div className="border rounded-xl overflow-hidden border-gray-100 max-h-62.5 overflow-y-auto">
+              <div className="border rounded-xl overflow-hidden border-gray-100 max-h-60 overflow-y-auto">
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-gray-500 sticky top-0">
                     <tr className="text-left">
@@ -464,43 +563,85 @@ export default function ReceiptHistory() {
             </div>
 
             <div className="px-6 py-4 border-t bg-gray-50 flex items-center justify-between gap-4">
-              <div className="flex gap-2">
-                {(["success", "failed"] as const).map((action) => (
-                  <button
-                    key={action}
-                    onClick={() => handleDeliveryAction(action)}
-                    disabled={
-                      normalize(selectedReceipt.status) !== "approved" ||
-                      actionLoading !== null
-                    }
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold text-white shadow-sm transition-all ${
-                      normalize(selectedReceipt.status) === "approved"
-                        ? action === "success"
-                          ? "bg-green-600 hover:bg-green-700"
-                          : "bg-red-500 hover:bg-red-600"
-                        : "bg-gray-300 cursor-not-allowed"
-                    }`}
-                  >
-                    {actionLoading === action ? (
-                      <RefreshCw size={14} className="animate-spin" />
-                    ) : action === "success" ? (
-                      <CheckCircle size={16} />
-                    ) : (
-                      <XCircle size={16} />
-                    )}
-                    {action === "success" ? "Giao thành công" : "Giao thất bại"}
-                  </button>
-                ))}
+              <div className="flex gap-2 flex-1">
+                <button
+                  onClick={openDeliverySuccess}
+                  disabled={!isApproved}
+                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all ${
+                    isApproved
+                      ? "bg-green-600 hover:bg-green-700 active:scale-95"
+                      : "bg-gray-300 cursor-not-allowed"
+                  }`}
+                >
+                  <CheckCircle size={16} />
+                  Giao thành công
+                </button>
+
+                <button
+                  onClick={openDeliveryFailed}
+                  disabled={!isApproved}
+                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all ${
+                    isApproved
+                      ? "bg-red-600 hover:bg-red-700 active:scale-95"
+                      : "bg-gray-300 cursor-not-allowed"
+                  }`}
+                >
+                  <XCircle size={16} />
+                  Giao thất bại
+                </button>
               </div>
+
+              {!isApproved && (
+                <p className="text-xs text-gray-400 italic">
+                  Chỉ phiếu trạng thái{" "}
+                  <span className="font-semibold text-yellow-600">
+                    Chấp nhận
+                  </span>{" "}
+                  mới có thể cập nhật giao hàng
+                </p>
+              )}
+
               <button
                 onClick={() => setSelectedReceipt(null)}
-                className="px-6 py-2 text-sm font-bold text-gray-500 hover:bg-gray-200 rounded-xl"
+                className="px-6 py-2 text-sm font-bold text-gray-500 hover:bg-gray-200 rounded-xl ml-auto"
               >
                 Đóng
               </button>
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODAL GIAO THÀNH CÔNG */}
+      {showSuccessModal && selectedReceipt && (
+        <DeliverySuccessModal
+          receiptId={selectedReceipt.id}
+          code={selectedReceipt.code}
+          type={selectedReceipt.type}
+          originalData={selectedReceipt.raw}
+          onSuccess={() => {
+            setShowSuccessModal(false);
+            setSelectedReceipt(null);
+            fetchData();
+          }}
+          onClose={() => setShowSuccessModal(false)}
+        />
+      )}
+
+      {/* MODAL GIAO THẤT BẠI */}
+      {showFailedModal && selectedReceipt && (
+        <DeliveryFailedModal
+          receiptId={selectedReceipt.id}
+          code={selectedReceipt.code}
+          type={selectedReceipt.type}
+          originalData={selectedReceipt.raw}
+          onSuccess={() => {
+            setShowFailedModal(false);
+            setSelectedReceipt(null);
+            fetchData();
+          }}
+          onClose={() => setShowFailedModal(false)}
+        />
       )}
     </div>
   );

@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Plus, Trash2, Save } from "lucide-react";
+import { Plus, Trash2, Save, PackageCheck } from "lucide-react";
 import { importApi } from "../../api/ImportApi";
 import { productApi } from "../../api/ProductApi";
 import { warehouseApi } from "../../api/WarehouseApi";
@@ -14,12 +14,12 @@ interface ImportItem {
 }
 
 interface Product {
-  id: string; // UUID string
+  id: string;
   name: string;
   sku?: string;
   price?: number;
   unit?: string;
-  supplierName?: string; // Quan trọng: dùng field này để lọc
+  supplierName?: string;
   isActive?: boolean;
 }
 
@@ -46,20 +46,12 @@ export default function CreateImportReceipt() {
 
   const [warehouseId, setWarehouseId] = useState("");
   const [supplierId, setSupplierId] = useState<string>("");
-  const [description, setDescription] = useState("");
-  const [receivedDate, setReceivedDate] = useState(
-    new Date().toISOString().slice(0, 16),
-  );
-  const [receiverName, setReceiverName] = useState(user?.username || "");
-  const [carrierName, setCarrierName] = useState("");
-  const [approverName, setApproverName] = useState("");
 
   const [items, setItems] = useState<ImportItem[]>([
     { id: Date.now(), productId: "", quantity: 1, unitPrice: 0 },
   ]);
   const [submitting, setSubmitting] = useState(false);
 
-  // Tải dữ liệu dropdown khi component mount
   useEffect(() => {
     const fetchDropdowns = async () => {
       try {
@@ -68,7 +60,6 @@ export default function CreateImportReceipt() {
           warehouseApi.getWarehouses(),
           supplierApi.getSuppliers(),
         ]);
-
         setProducts(
           (pRes.data || pRes).filter((p: Product) => p.isActive !== false),
         );
@@ -87,15 +78,12 @@ export default function CreateImportReceipt() {
     fetchDropdowns();
   }, []);
 
-  // Lọc sản phẩm theo nhà cung cấp (dùng supplierName)
   const filteredProducts = useMemo(() => {
     if (!supplierId) return [];
-
     const selectedSupplier = suppliers.find(
       (s) => String(s.id) === String(supplierId),
     );
     if (!selectedSupplier) return [];
-
     const supplierName = (
       selectedSupplier.name ||
       selectedSupplier.supplierName ||
@@ -103,14 +91,12 @@ export default function CreateImportReceipt() {
     )
       .trim()
       .toLowerCase();
-
-    return products.filter((p) => {
-      if (!p.supplierName) return false;
-      return p.supplierName.trim().toLowerCase() === supplierName;
-    });
+    return products.filter(
+      (p) =>
+        p.supplierName && p.supplierName.trim().toLowerCase() === supplierName,
+    );
   }, [products, supplierId, suppliers]);
 
-  // Tạo mã phiếu nhập tự động
   const generateImportCode = (): string => {
     const now = new Date();
     const dateStr =
@@ -123,7 +109,6 @@ export default function CreateImportReceipt() {
     return `IM-${dateStr}-${randomStr}`;
   };
 
-  // Thêm dòng hàng hóa
   const addRow = () => {
     setItems((prev) => [
       ...prev,
@@ -131,13 +116,11 @@ export default function CreateImportReceipt() {
     ]);
   };
 
-  // Xóa dòng hàng hóa
   const removeRow = (id: number) => {
     if (items.length === 1) return;
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
-  // Cập nhật thông tin một item
   const updateItem = (
     id: number,
     field: keyof ImportItem,
@@ -146,39 +129,31 @@ export default function CreateImportReceipt() {
     setItems((prev) =>
       prev.map((i) => {
         if (i.id !== id) return i;
-
         const newItem = { ...i, [field]: value };
-
-        // Tự động điền đơn giá khi chọn sản phẩm
         if (field === "productId" && value) {
           const found = products.find((p) => String(p.id) === String(value));
           newItem.unitPrice = found?.price ?? 0;
         }
-
         return newItem;
       }),
     );
   };
 
-  // Tính tổng tiền
   const total = items.reduce(
     (sum, item) => sum + item.quantity * item.unitPrice,
     0,
   );
 
-  // Xử lý thay đổi nhà cung cấp → reset danh sách hàng
   const handleSupplierChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setSupplierId(e.target.value);
     setItems([{ id: Date.now(), productId: "", quantity: 1, unitPrice: 0 }]);
   };
 
-  // Gửi form
   const handleSubmit = async () => {
     if (!warehouseId || !supplierId) {
       alert("❌ Vui lòng chọn kho và nhà cung cấp");
       return;
     }
-
     if (items.some((i) => !i.productId || i.quantity <= 0)) {
       alert("❌ Vui lòng chọn sản phẩm và nhập số lượng hợp lệ");
       return;
@@ -194,33 +169,25 @@ export default function CreateImportReceipt() {
         supplierId: Number(supplierId),
         warehouseId: Number(warehouseId),
         status: "Pending",
-        description: description.trim(),
-        receivedDate: new Date(receivedDate).toISOString(),
-        receiverName: receiverName.trim(),
-        carrierName: carrierName.trim(),
-        approverName: approverName.trim(),
+        description: "",
+        receivedDate: null,
+        receiver: "",
+        carrier: "",
+        approver: "",
         importDetails: items.map((i) => ({
           productId: i.productId,
           quantity: i.quantity,
         })),
       };
 
-      console.log("Payload:", payload);
       await importApi.createImport(payload);
-
       alert(`✅ Lập phiếu nhập kho thành công!\nMã phiếu: ${autoCode}`);
 
-      // Reset form
       setWarehouseId("");
       setSupplierId("");
-      setDescription("");
-      setReceivedDate(new Date().toISOString().slice(0, 16));
-      setReceiverName(user?.username || "");
-      setCarrierName("");
-      setApproverName("");
       setItems([{ id: Date.now(), productId: "", quantity: 1, unitPrice: 0 }]);
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi khi tạo phiếu nhập"));
+      alert("❌ " + (err.response?.data || "Lỗi khi tạo phiếu nhập"));
     } finally {
       setSubmitting(false);
     }
@@ -234,13 +201,15 @@ export default function CreateImportReceipt() {
     );
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-5">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-gray-800">
+          <h2 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+            <PackageCheck size={20} className="text-indigo-500" />
             Lập phiếu nhập kho
           </h2>
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-gray-400 mt-0.5">
             Người lập:{" "}
             <span className="font-medium text-gray-600">{user?.username}</span>
           </p>
@@ -248,51 +217,43 @@ export default function CreateImportReceipt() {
         <button
           onClick={handleSubmit}
           disabled={submitting}
-          className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 disabled:opacity-60"
+          className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 disabled:opacity-60 shadow-sm transition-all active:scale-95"
         >
           <Save size={16} />
           {submitting ? "Đang lưu..." : "Lưu phiếu nhập"}
         </button>
       </div>
 
-      {/* Thông tin phiếu */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6">
-        <h3 className="text-base font-semibold text-gray-700 mb-5">
+      {/* Thông tin cơ bản */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+        <h3 className="text-sm font-semibold text-gray-700 mb-4 flex items-center gap-2">
+          <span className="w-1 h-4 bg-indigo-500 rounded-full inline-block" />
           Thông tin phiếu nhập
         </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="space-y-1">
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Mã phiếu - readonly */}
+          <div className="space-y-1.5">
             <label className="text-xs font-medium text-gray-500">
-              Mã phiếu nhập
+              Mã phiếu
             </label>
             <input
               type="text"
-              value="Sẽ tự động tạo khi lưu"
+              value="Tự động tạo khi lưu"
               readOnly
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500"
+              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-400 cursor-not-allowed"
             />
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">
-              Ngày nhận hàng <span className="text-red-500">*</span>
-            </label>
-            <input
-              type="datetime-local"
-              value={receivedDate}
-              onChange={(e) => setReceivedDate(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
-            />
-          </div>
-
-          <div className="space-y-1">
+          {/* Nhà cung cấp */}
+          <div className="space-y-1.5">
             <label className="text-xs font-medium text-gray-500">
               Nhà cung cấp <span className="text-red-500">*</span>
             </label>
             <select
               value={supplierId}
               onChange={handleSupplierChange}
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
+              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none"
             >
               <option value="">-- Chọn nhà cung cấp --</option>
               {suppliers.map((s) => (
@@ -303,14 +264,15 @@ export default function CreateImportReceipt() {
             </select>
           </div>
 
-          <div className="space-y-1">
+          {/* Kho nhập */}
+          <div className="space-y-1.5">
             <label className="text-xs font-medium text-gray-500">
               Kho nhập <span className="text-red-500">*</span>
             </label>
             <select
               value={warehouseId}
               onChange={(e) => setWarehouseId(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
+              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300 focus:border-indigo-400 outline-none"
             >
               <option value="">-- Chọn kho --</option>
               {warehouses.map((w) => (
@@ -320,137 +282,96 @@ export default function CreateImportReceipt() {
               ))}
             </select>
           </div>
+        </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">
-              Người nhận hàng
-            </label>
-            <input
-              type="text"
-              value={receiverName}
-              onChange={(e) => setReceiverName(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
-            />
+        {/* Info chips - các trường còn lại tự động */}
+        <div className="mt-4 flex flex-wrap gap-2">
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 rounded-lg text-xs text-gray-500 border border-gray-100">
+            <span className="text-gray-400">Người lập:</span>
+            <span className="font-medium text-gray-700">
+              {user?.username || "--"}
+            </span>
           </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">
-              Người vận chuyển
-            </label>
-            <input
-              type="text"
-              value={carrierName}
-              onChange={(e) => setCarrierName(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
-            />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-50 rounded-lg text-xs text-gray-500 border border-gray-100">
+            <span className="text-gray-400">Ngày tạo:</span>
+            <span className="font-medium text-gray-700">
+              {new Date().toLocaleDateString("vi-VN")}
+            </span>
           </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">
-              Người phê duyệt
-            </label>
-            <input
-              type="text"
-              value={approverName}
-              onChange={(e) => setApproverName(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
-            />
-          </div>
-
-          <div className="md:col-span-2 space-y-1">
-            <label className="text-xs font-medium text-gray-500">
-              Ghi chú / Mô tả
-            </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Nhập ghi chú cho phiếu nhập..."
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl resize-none focus:ring-2 focus:ring-indigo-300"
-            />
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-50 rounded-lg text-xs border border-indigo-100">
+            <span className="text-indigo-400">Trạng thái:</span>
+            <span className="font-medium text-indigo-600">Chờ duyệt</span>
           </div>
         </div>
       </div>
 
       {/* Danh sách hàng hóa */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6">
-        <div className="flex items-center justify-between mb-5">
-          <h3 className="text-base font-semibold text-gray-700">
+      <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+            <span className="w-1 h-4 bg-indigo-500 rounded-full inline-block" />
             Danh sách hàng hóa
           </h3>
-          {supplierId && (
-            <span className="text-xs text-indigo-500 bg-indigo-50 px-3 py-1 rounded-full">
-              {filteredProducts.length} sản phẩm từ nhà cung cấp này
+          {supplierId && filteredProducts.length > 0 && (
+            <span className="text-xs text-indigo-500 bg-indigo-50 px-3 py-1 rounded-full border border-indigo-100">
+              {filteredProducts.length} sản phẩm
             </span>
           )}
         </div>
 
-        {!supplierId && (
-          <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700">
-            ⚠️ Vui lòng chọn nhà cung cấp trước để xem danh sách sản phẩm
+        {!supplierId ? (
+          <div className="px-4 py-4 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700 flex items-center gap-2">
+            <span>⚠️</span>
+            <span>
+              Vui lòng chọn nhà cung cấp trước để xem danh sách sản phẩm
+            </span>
           </div>
-        )}
-
-        {supplierId && filteredProducts.length === 0 && (
-          <div className="mb-4 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-600">
-            ❌ Nhà cung cấp này chưa có sản phẩm nào trong hệ thống
+        ) : filteredProducts.length === 0 ? (
+          <div className="px-4 py-4 bg-red-50 border border-red-200 rounded-xl text-sm text-red-600 flex items-center gap-2">
+            <span>❌</span>
+            <span>Nhà cung cấp này chưa có sản phẩm nào trong hệ thống</span>
           </div>
-        )}
-
-        {supplierId && (
+        ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-gray-100">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100">
-                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4">
+                  <tr className="bg-gray-50 border-b border-gray-100">
+                    <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3">
                       Sản phẩm
                     </th>
-                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-28">
+                    <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3 w-32">
                       Số lượng
                     </th>
-                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-36">
-                      Đơn giá (đ)
+                    <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3 w-36">
+                      Đơn giá (₫)
                     </th>
-                    <th className="text-left text-xs font-medium text-gray-400 pb-3 w-36">
+                    <th className="text-right text-xs font-semibold text-gray-500 px-4 py-3 w-36">
                       Thành tiền
                     </th>
-                    <th className="pb-3 w-10"></th>
+                    <th className="px-4 py-3 w-10" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {items.map((item) => (
-                    <tr key={item.id}>
-                      <td className="py-3 pr-4">
+                    <tr key={item.id} className="hover:bg-gray-50/50">
+                      <td className="px-4 py-3">
                         <select
                           value={item.productId}
                           onChange={(e) =>
                             updateItem(item.id, "productId", e.target.value)
                           }
-                          disabled={
-                            !supplierId || filteredProducts.length === 0
-                          }
-                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300 disabled:bg-gray-50 disabled:text-gray-400 disabled:cursor-not-allowed"
+                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-300 outline-none"
                         >
-                          {!supplierId ? (
-                            <option value="">
-                              -- Chọn nhà cung cấp trước --
+                          <option value="">-- Chọn sản phẩm --</option>
+                          {filteredProducts.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
                             </option>
-                          ) : filteredProducts.length === 0 ? (
-                            <option value="">-- Không có sản phẩm --</option>
-                          ) : (
-                            <>
-                              <option value="">-- Chọn sản phẩm --</option>
-                              {filteredProducts.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name}
-                                </option>
-                              ))}
-                            </>
-                          )}
+                          ))}
                         </select>
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="px-4 py-3">
                         <input
                           type="number"
                           min={1}
@@ -462,31 +383,30 @@ export default function CreateImportReceipt() {
                               Number(e.target.value),
                             )
                           }
-                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
+                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-300 outline-none text-center"
                         />
                       </td>
-                      <td className="py-3 pr-4">
+                      <td className="px-4 py-3">
                         <input
                           type="number"
-                          min={0}
                           value={item.unitPrice}
                           readOnly
-                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500"
+                          className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 text-gray-400 cursor-not-allowed"
                         />
                       </td>
-                      <td className="py-3 text-sm font-medium text-gray-700">
+                      <td className="px-4 py-3 text-right text-sm font-semibold text-gray-700">
                         {(item.quantity * item.unitPrice).toLocaleString(
                           "vi-VN",
                         )}{" "}
                         ₫
                       </td>
-                      <td className="py-3">
+                      <td className="px-4 py-3">
                         <button
                           onClick={() => removeRow(item.id)}
                           disabled={items.length === 1}
-                          className="p-2 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 disabled:cursor-not-allowed"
+                          className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 disabled:cursor-not-allowed transition-colors"
                         >
-                          <Trash2 size={16} />
+                          <Trash2 size={15} />
                         </button>
                       </td>
                     </tr>
@@ -497,16 +417,17 @@ export default function CreateImportReceipt() {
 
             <button
               onClick={addRow}
-              disabled={!supplierId || filteredProducts.length === 0}
-              className="mt-4 w-full flex items-center justify-center gap-2 py-3 border border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40"
+              className="mt-3 w-full flex items-center justify-center gap-2 py-2.5 border border-dashed border-gray-300 rounded-xl text-sm text-gray-400 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/50 transition-all"
             >
-              <Plus size={16} /> Thêm dòng hàng hóa
+              <Plus size={15} /> Thêm sản phẩm
             </button>
 
-            <div className="mt-6 pt-5 border-t border-gray-100 flex justify-end">
+            <div className="mt-5 pt-4 border-t border-gray-100 flex justify-end">
               <div className="text-right">
-                <p className="text-xs text-gray-400">Tổng giá trị phiếu nhập</p>
-                <p className="text-2xl font-semibold text-indigo-600">
+                <p className="text-xs text-gray-400 mb-1">
+                  Tổng giá trị phiếu nhập
+                </p>
+                <p className="text-2xl font-bold text-indigo-600">
                   {total.toLocaleString("vi-VN")} ₫
                 </p>
               </div>

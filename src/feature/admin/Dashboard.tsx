@@ -40,10 +40,11 @@ export default function AdminDashboard() {
     totalProducts: 0,
     totalUsers: 0,
     totalWarehouses: 0,
-    totalCategories: 0,
     totalSuppliers: 0,
+    totalCategories: 0,
     lowStockCount: 0,
     outOfStockCount: 0,
+
     pendingImports: 0,
     pendingExports: 0,
   });
@@ -111,8 +112,8 @@ export default function AdminDashboard() {
             new Date(a.createdAt || 0).getTime(),
         );
 
-      setRecentImports(sortByDate(imports).slice(0, 6));
-      setRecentExports(sortByDate(exports).slice(0, 6));
+      setRecentImports(sortByDate(imports).slice(0, 5));
+      setRecentExports(sortByDate(exports).slice(0, 5));
       setLowStockItems([...lowStock, ...outOfStock].slice(0, 8));
 
       // Top người dùng theo số phiếu lập

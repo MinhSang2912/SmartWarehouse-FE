@@ -54,7 +54,7 @@ export default function StaffManagement() {
 
       setUsers(mappedAndFiltered);
     } catch (err: any) {
-      setError("❌ " + (err.response?.data?.message || "Lỗi tải nhân viên"));
+      setError("❌ " + (err.response?.data || "Lỗi tải nhân viên"));
       console.error("Lỗi fetchUsers:", err);
     } finally {
       setLoading(false);
@@ -122,7 +122,7 @@ export default function StaffManagement() {
       setIsModalOpen(false);
       fetchUsers();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi khi lưu"));
+      alert("❌ " + (err.response?.data || "Lỗi khi lưu"));
     } finally {
       setSubmitting(false);
     }

@@ -1,9 +1,18 @@
 import { useState, useEffect } from "react";
-import { CheckCircle, XCircle, Eye, RefreshCw, Search } from "lucide-react";
+import {
+  CheckCircle,
+  XCircle,
+  Eye,
+  RefreshCw,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
 import { importApi } from "../../api/ImportApi";
 import { exportApi } from "../../api/ExportApi";
 import { supplierApi } from "../../api/SupplierApi";
 import { productApi } from "../../api/ProductApi";
+import { useAuthStore } from "../../store/authStore";
 
 type TabType = "import" | "export";
 
@@ -29,14 +38,17 @@ export default function ApproveReceipts() {
   const [search, setSearch] = useState("");
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
   const [processing, setProcessing] = useState<number | null>(null);
-
-  // Cache
+  const { user } = useAuthStore();
   const [supplierCache, setSupplierCache] = useState<Record<number, string>>(
     {},
   );
   const [productCache, setProductCache] = useState<
     Record<string, { name: string; sku: string }>
   >({});
+
+  // Phân trang
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 5;
 
   // ==================== STATUS BADGE ====================
   const getStatusBadge = (
@@ -54,28 +66,24 @@ export default function ApproveReceipts() {
       return "bg-gray-100 text-gray-600 border border-gray-200";
     if (
       display.includes("Đã duyệt") ||
-      display.includes("Approved") ||
       statusStr === "approved" ||
       statusStr === "1"
     )
       return "bg-green-50 text-green-700 border border-green-200";
     if (
       display.includes("Từ chối") ||
-      display.includes("Rejected") ||
       statusStr === "rejected" ||
       statusStr === "2"
     )
       return "bg-red-50 text-red-600 border border-red-200";
     if (
       display.includes("Hoàn thành") ||
-      display.includes("Completed") ||
       statusStr === "completed" ||
       statusStr === "3"
     )
       return "bg-emerald-50 text-emerald-700 border border-emerald-200";
     if (
       display.includes("Thất bại") ||
-      display.includes("Failed") ||
       statusStr === "failed" ||
       statusStr === "4"
     )
@@ -88,7 +96,6 @@ export default function ApproveReceipts() {
     return r.statusDisplay?.trim() || String(r.status) || "Chờ duyệt";
   };
 
-  // Load tên nhà cung cấp (chỉ dùng cho phiếu nhập)
   const loadSupplierName = async (supplierId: number): Promise<string> => {
     if (supplierCache[supplierId]) return supplierCache[supplierId];
     try {
@@ -101,7 +108,6 @@ export default function ApproveReceipts() {
     }
   };
 
-  // Load thông tin sản phẩm (SKU + tên)
   const loadProductInfo = async (productId: string) => {
     if (!productId || productCache[productId]) return productCache[productId];
     try {
@@ -118,7 +124,7 @@ export default function ApproveReceipts() {
     }
   };
 
-  // Lấy danh sách phiếu
+  // Fetch + Sắp xếp theo thời gian tạo gần nhất
   const fetchData = async () => {
     setLoading(true);
     try {
@@ -126,25 +132,31 @@ export default function ApproveReceipts() {
         tab === "import"
           ? await importApi.getImports()
           : await exportApi.getExports();
-
       const data = res.data || res || [];
 
-      const mapped: Receipt[] = data.map((r: any) => ({
-        id: r.id,
-        code: r.code,
-        type: tab,
-        date: r.createdAt || r.date || "—",
-        warehouse: r.warehouseName || r.warehouse?.name || "—",
-        createdBy: r.userName || r.user?.username || r.createdBy || "—",
-        status: r.status,
-        statusDisplay: r.statusDisplay || r.statusText || r.statusName,
-        note: r.note || "",
-        supplierId: r.supplierId,
-        details: r.details || r.detail || r.importDetails || r.products || [],
-        raw: r,
-      }));
+      const mapped: Receipt[] = data
+        .map((r: any) => ({
+          id: r.id,
+          code: r.code,
+          type: tab,
+          date: r.createdAt || r.date || "—",
+          warehouse: r.warehouseName || r.warehouse?.name || "—",
+          createdBy: r.userName || r.user?.username || r.createdBy || "—",
+          status: r.status,
+          statusDisplay: r.statusDisplay || r.statusText || r.statusName,
+          note: r.note || "",
+          supplierId: r.supplierId,
+          details: r.details || r.detail || r.importDetails || r.products || [],
+          raw: r,
+        }))
+        // Sắp xếp mới nhất trước
+        .sort(
+          (a: any, b: any) =>
+            new Date(b.date).getTime() - new Date(a.date).getTime(),
+        );
 
       setReceipts(mapped);
+      setCurrentPage(1);
     } catch (err) {
       console.error("Lỗi tải danh sách phiếu:", err);
     } finally {
@@ -156,50 +168,39 @@ export default function ApproveReceipts() {
     fetchData();
   }, [tab]);
 
-  // Load cache khi mở modal
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [tab, search]);
+
+  // Load cache cho modal
   useEffect(() => {
     const fetchDetailData = async () => {
       if (!selectedReceipt) return;
-
-      // Chỉ load supplier khi là phiếu nhập
-      if (selectedReceipt.type === "import") {
-        if (selectedReceipt.supplierId) {
-          await loadSupplierName(selectedReceipt.supplierId);
-        }
-        if (selectedReceipt.details?.length) {
-          for (const item of selectedReceipt.details) {
-            if (item.supplierId) await loadSupplierName(item.supplierId);
-            const productId = item.productId || item.product?.id || item.id;
-            if (productId) await loadProductInfo(String(productId));
-          }
-        }
-      } else {
-        // Phiếu xuất chỉ load product
-        if (selectedReceipt.details?.length) {
-          for (const item of selectedReceipt.details) {
-            const productId = item.productId || item.product?.id || item.id;
-            if (productId) await loadProductInfo(String(productId));
-          }
+      if (selectedReceipt.type === "import" && selectedReceipt.supplierId) {
+        await loadSupplierName(selectedReceipt.supplierId);
+      }
+      if (selectedReceipt.details?.length) {
+        for (const item of selectedReceipt.details) {
+          if (item.supplierId) await loadSupplierName(item.supplierId);
+          const productId = item.productId || item.product?.id || item.id;
+          if (productId) await loadProductInfo(String(productId));
         }
       }
     };
     fetchDetailData();
   }, [selectedReceipt]);
 
-  // Duyệt phiếu - gửi toàn bộ dữ liệu + cập nhật status
   const handleApprove = async (r: Receipt) => {
     if (!window.confirm(`Bạn có chắc muốn DUYỆT phiếu #${r.code}?`)) return;
-
     setProcessing(r.id);
     try {
-      const updateData = { ...r.raw, status: 1 };
-
-      if (tab === "import") {
-        await importApi.updateImport(r.id, updateData);
-      } else {
-        await exportApi.updateExport(r.id, updateData);
-      }
-
+      const updateData = {
+        ...r.raw,
+        status: 1,
+        approver: user?.username || "System",
+      };
+      if (tab === "import") await importApi.updateImport(r.id, updateData);
+      else await exportApi.updateExport(r.id, updateData);
       alert(`✅ Đã duyệt phiếu #${r.code}`);
       fetchData();
     } catch (err: any) {
@@ -209,21 +210,19 @@ export default function ApproveReceipts() {
     }
   };
 
-  // Từ chối phiếu - gửi toàn bộ dữ liệu + status + note
   const handleReject = async (r: Receipt) => {
     const reason = window.prompt(`Nhập lý do từ chối phiếu #${r.code}:`);
     if (!reason || reason.trim() === "") return;
-
     setProcessing(r.id);
     try {
-      const updateData = { ...r.raw, status: 2, note: reason.trim() };
-
-      if (tab === "import") {
-        await importApi.updateImport(r.id, updateData);
-      } else {
-        await exportApi.updateExport(r.id, updateData);
-      }
-
+      const updateData = {
+        ...r.raw,
+        status: 2,
+        description: reason.trim(),
+        approver: user?.username || "System",
+      };
+      if (tab === "import") await importApi.updateImport(r.id, updateData);
+      else await exportApi.updateExport(r.id, updateData);
       alert(`✅ Đã từ chối phiếu #${r.code}`);
       fetchData();
     } catch (err: any) {
@@ -240,8 +239,34 @@ export default function ApproveReceipts() {
       r.createdBy.toLowerCase().includes(search.toLowerCase()),
   );
 
+  // Phân trang
+  const totalPages = Math.ceil(filteredReceipts.length / PAGE_SIZE);
+  const paginatedReceipts = filteredReceipts.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE,
+  );
+
+  const getPageNumbers = (): (number | string)[] => {
+    if (totalPages <= 7)
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    const pages: (number | string)[] = [];
+    const delta = 2;
+    pages.push(1);
+    if (currentPage - delta > 2) pages.push("...");
+    for (
+      let i = Math.max(2, currentPage - delta);
+      i <= Math.min(totalPages - 1, currentPage + delta);
+      i++
+    ) {
+      pages.push(i);
+    }
+    if (currentPage + delta < totalPages - 1) pages.push("...");
+    if (totalPages > 1) pages.push(totalPages);
+    return pages;
+  };
+
   const formatDate = (dateStr: string) => {
-    if (!dateStr) return "—";
+    if (!dateStr || dateStr === "—") return "—";
     try {
       return new Date(dateStr).toLocaleDateString("vi-VN", {
         day: "2-digit",
@@ -257,7 +282,6 @@ export default function ApproveReceipts() {
 
   return (
     <div className="space-y-5">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-lg font-semibold text-gray-800">
@@ -277,8 +301,8 @@ export default function ApproveReceipts() {
         </button>
       </div>
 
-      {/* Tabs + Search + Table */}
       <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+        {/* Tabs */}
         <div className="flex border-b border-gray-100">
           {(["import", "export"] as TabType[]).map((t) => (
             <button
@@ -295,6 +319,7 @@ export default function ApproveReceipts() {
           ))}
         </div>
 
+        {/* Search */}
         <div className="p-4 border-b border-gray-100">
           <div className="relative max-w-md">
             <Search
@@ -311,6 +336,7 @@ export default function ApproveReceipts() {
           </div>
         </div>
 
+        {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -342,14 +368,14 @@ export default function ApproveReceipts() {
                     Đang tải...
                   </td>
                 </tr>
-              ) : filteredReceipts.length === 0 ? (
+              ) : paginatedReceipts.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="text-center py-12 text-gray-400">
                     Không có phiếu nào
                   </td>
                 </tr>
               ) : (
-                filteredReceipts.map((r) => (
+                paginatedReceipts.map((r) => (
                   <tr key={r.id} className="hover:bg-gray-50 transition-colors">
                     <td className="px-6 py-4 font-mono text-gray-600">
                       #{r.code}
@@ -405,9 +431,63 @@ export default function ApproveReceipts() {
             </tbody>
           </table>
         </div>
+
+        {/* Phân trang */}
+        {!loading && filteredReceipts.length > 0 && (
+          <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between text-sm">
+            <div className="text-gray-500">
+              Hiển thị{" "}
+              <span className="font-medium">
+                {(currentPage - 1) * PAGE_SIZE + 1} -{" "}
+                {Math.min(currentPage * PAGE_SIZE, filteredReceipts.length)}
+              </span>{" "}
+              của <span className="font-medium">{filteredReceipts.length}</span>{" "}
+              phiếu
+            </div>
+
+            <div className="flex items-center gap-1">
+              <button
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={currentPage === 1}
+                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+              >
+                <ChevronLeft size={16} /> Trước
+              </button>
+
+              {getPageNumbers().map((page, idx) => (
+                <button
+                  key={idx}
+                  onClick={() =>
+                    typeof page === "number" && setCurrentPage(page)
+                  }
+                  disabled={page === "..."}
+                  className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium transition-colors ${
+                    page === currentPage
+                      ? "bg-violet-600 text-white"
+                      : page === "..."
+                        ? "cursor-default text-gray-400"
+                        : "border border-gray-200 hover:bg-gray-50 text-gray-700"
+                  }`}
+                >
+                  {page}
+                </button>
+              ))}
+
+              <button
+                onClick={() =>
+                  setCurrentPage((p) => Math.min(totalPages, p + 1))
+                }
+                disabled={currentPage === totalPages}
+                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+              >
+                Sau <ChevronRight size={16} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* ==================== MODAL CHI TIẾT PHIẾU ==================== */}
+      {/* ==================== MODAL CHI TIẾT ==================== */}
       {selectedReceipt && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
@@ -431,7 +511,6 @@ export default function ApproveReceipts() {
             </div>
 
             <div className="p-8 overflow-y-auto flex-1">
-              {/* Thông tin chung */}
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-10">
                 <div>
                   <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">
@@ -468,7 +547,6 @@ export default function ApproveReceipts() {
                   </span>
                 </div>
 
-                {/* Chỉ hiển thị Nhà cung cấp khi là phiếu nhập */}
                 {selectedReceipt.type === "import" &&
                   selectedReceipt.supplierId && (
                     <div className="lg:col-span-4">
@@ -483,7 +561,6 @@ export default function ApproveReceipts() {
                   )}
               </div>
 
-              {/* Danh sách mặt hàng */}
               <div>
                 <h4 className="font-semibold text-xl mb-4">
                   Danh sách mặt hàng
@@ -501,7 +578,6 @@ export default function ApproveReceipts() {
                         <th className="text-right px-8 py-4 text-sm font-medium text-gray-600">
                           Số lượng
                         </th>
-                        {/* Chỉ hiển thị cột Nhà cung cấp khi là phiếu nhập */}
                         {selectedReceipt.type === "import" && (
                           <th className="text-left px-8 py-4 text-sm font-medium text-gray-600">
                             Nhà cung cấp
@@ -519,7 +595,6 @@ export default function ApproveReceipts() {
                             const productInfo = productId
                               ? productCache[String(productId)]
                               : null;
-
                             const displayName =
                               item.productName ||
                               item.name ||
@@ -527,7 +602,6 @@ export default function ApproveReceipts() {
                               "—";
                             const displaySku =
                               item.sku || productInfo?.sku || "—";
-
                             const itemSupplierId =
                               item.supplierId || selectedReceipt.supplierId;
                             const supplierName =
@@ -575,7 +649,6 @@ export default function ApproveReceipts() {
               </div>
             </div>
 
-            {/* Footer buttons */}
             {getDisplayStatus(selectedReceipt) !== "Đã duyệt" &&
               getDisplayStatus(selectedReceipt) !== "Hoàn thành" &&
               getDisplayStatus(selectedReceipt) !== "Từ chối" && (
@@ -589,9 +662,8 @@ export default function ApproveReceipts() {
                     className="flex-1 flex items-center justify-center gap-3 py-4 bg-green-600 hover:bg-green-700 text-white font-medium rounded-2xl transition-all disabled:opacity-70"
                   >
                     <CheckCircle size={22} />
-                    Giao thành công / Duyệt phiếu
+                    Duyệt phiếu
                   </button>
-
                   <button
                     onClick={() => {
                       handleReject(selectedReceipt);
@@ -601,7 +673,7 @@ export default function ApproveReceipts() {
                     className="flex-1 flex items-center justify-center gap-3 py-4 bg-red-500 hover:bg-red-600 text-white font-medium rounded-2xl transition-all disabled:opacity-70"
                   >
                     <XCircle size={22} />
-                    Giao thất bại / Từ chối
+                    Từ chối
                   </button>
                 </div>
               )}

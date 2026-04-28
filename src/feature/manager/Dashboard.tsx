@@ -38,6 +38,13 @@ export default function Dashboard() {
   const [recentImports, setRecentImports] = useState<any[]>([]);
   const [recentExports, setRecentExports] = useState<any[]>([]);
   const [lowStockItems, setLowStockItems] = useState<any[]>([]);
+  const [outOfStockItems, setOutOfStockItems] = useState<any[]>([]); // ← Thêm state này
+
+  const getStatus = (qty: number, min: number) => {
+    if (qty <= 0 || qty < min * 0.5) return "out";
+    if (qty < min) return "low";
+    return "sufficient";
+  };
 
   const fetchAll = async () => {
     setLoading(true);
@@ -50,23 +57,33 @@ export default function Dashboard() {
         productApi.getProducts(),
       ]);
 
-      const imports = impRes.data || impRes;
-      const exports = expRes.data || expRes;
-      const inventories = invRes.data || invRes;
-      const users = userRes.data || userRes;
-      const products = prodRes.data || prodRes;
+      const imports = impRes.data || impRes || [];
+      const exports = expRes.data || expRes || [];
+      const inventories = invRes.data || invRes || [];
+      const users = userRes.data || userRes || [];
+      const products = prodRes.data || prodRes || [];
 
-      const lowStock = inventories.filter((inv: any) => {
+      // ==================== CHỈ LẤY INVENTORY ĐANG HOẠT ĐỘNG ====================
+      const activeInventories = inventories.filter(
+        (inv: any) => inv.isActive === true || inv.isActive === "true",
+      );
+
+      // Low stock
+      const lowStock = activeInventories.filter((inv: any) => {
         const qty = inv.quantity ?? inv.stock ?? 0;
         const min = inv.minQuantity ?? inv.minStock ?? 0;
-        const isActive = inv.isActice;
-        return min > 0 && qty < min && isActive;
+        return getStatus(qty, min) === "low";
       });
 
-      const outOfStock = inventories.filter((inv: any) => {
-        const stock = inv.quantity;
-        const isActive = inv.isActive;
-        return stock === 0 && isActive;
+      // Out of stock
+      const outOfStock = activeInventories.filter((inv: any) => {
+        const qty = inv.quantity ?? inv.stock ?? 0;
+        const min = inv.minQuantity ?? inv.minStock ?? 0;
+        const warehouseActive = inv.warehouseIsActive;
+        const productIsActive = inv.productIsActive;
+        return (
+          getStatus(qty, min) === "out" && warehouseActive && productIsActive
+        );
       });
 
       setStats({
@@ -99,6 +116,7 @@ export default function Dashboard() {
       );
 
       setLowStockItems(lowStock.slice(0, 6));
+      setOutOfStockItems(outOfStock.slice(0, 6));
     } catch (err) {
       console.error("Lỗi tải dashboard:", err);
     } finally {
@@ -215,7 +233,7 @@ export default function Dashboard() {
               <AlertTriangle size={16} className="text-red-600 shrink-0" />
               <div>
                 <p className="text-sm font-medium text-red-800">
-                  {stats.outOfStockCount} sản phẩm hết hàng
+                  {stats.outOfStockCount} sản phẩm thiếu hàng
                 </p>
                 <p className="text-xs text-red-600">Cần nhập bổ sung ngay</p>
               </div>
@@ -367,8 +385,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* Low stock warning */}
-      {lowStockItems.length > 0 && (
+      {/* ==================== LOW STOCK + OUT OF STOCK SECTION ==================== */}
+      {(lowStockItems.length > 0 || outOfStockItems.length > 0) && (
         <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
           <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-50">
             <AlertTriangle size={15} className="text-amber-500" />
@@ -376,45 +394,98 @@ export default function Dashboard() {
               Sản phẩm cần nhập thêm
             </span>
           </div>
-          <div className="grid grid-cols-3 gap-3 p-4">
-            {lowStockItems.map((inv: any, idx: number) => {
-              const qty = inv.quantity ?? inv.stock ?? 0;
-              const min = inv.minQuantity ?? inv.minStock ?? 0;
-              const pct = min > 0 ? Math.min((qty / min) * 100, 100) : 0;
-              const name = inv.productName || inv.product?.name || "—";
-              const warehouse = inv.warehouseName || inv.warehouse?.name || "—";
-              return (
-                <div
-                  key={idx}
-                  className="border border-gray-100 rounded-lg p-3"
-                >
-                  <p className="text-xs font-medium text-gray-700 truncate">
-                    {name}
-                  </p>
-                  <p className="text-xs text-gray-400 mb-2">{warehouse}</p>
-                  <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden mb-1">
-                    <div
-                      className={`h-full rounded-full ${pct <= 30 ? "bg-red-400" : "bg-amber-400"}`}
-                      style={{ width: `${pct}%` }}
-                    />
-                  </div>
-                  <div className="flex justify-between text-xs">
-                    <span
-                      className={
-                        pct <= 30
-                          ? "text-red-600 font-medium"
-                          : "text-amber-600 font-medium"
-                      }
-                    >
-                      {qty.toLocaleString()}
-                    </span>
-                    <span className="text-gray-400">
-                      min: {min.toLocaleString()}
-                    </span>
-                  </div>
+
+          <div className="p-4">
+            {/* Low Stock */}
+            {lowStockItems.length > 0 && (
+              <div className="mb-6">
+                <p className="text-xs uppercase font-medium text-amber-600 mb-3">
+                  Sắp hết hàng
+                </p>
+                <div className="grid grid-cols-3 gap-3">
+                  {lowStockItems.map((inv: any, idx: number) => {
+                    const qty = inv.quantity ?? inv.stock ?? 0;
+                    const min = inv.minQuantity ?? inv.minStock ?? 0;
+                    const pct = min > 0 ? Math.min((qty / min) * 100, 100) : 0;
+                    const name = inv.productName || inv.product?.name || "—";
+                    const warehouse =
+                      inv.warehouseName || inv.warehouse?.name || "—";
+                    return (
+                      <div
+                        key={idx}
+                        className="border border-gray-100 rounded-lg p-3"
+                      >
+                        <p className="text-xs font-medium text-gray-700 truncate">
+                          {name}
+                        </p>
+                        <p className="text-xs text-gray-400 mb-2">
+                          {warehouse}
+                        </p>
+                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden mb-1">
+                          <div
+                            className={`h-full rounded-full bg-amber-400`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-amber-600 font-medium">
+                            {qty.toLocaleString()}
+                          </span>
+                          <span className="text-gray-400">
+                            min: {min.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </div>
+            )}
+
+            {/* Out of Stock */}
+            {outOfStockItems.length > 0 && (
+              <div>
+                <p className="text-xs uppercase font-medium text-red-600 mb-3">
+                  Hết hàng
+                </p>
+                <div className="grid grid-cols-3 gap-3">
+                  {outOfStockItems.map((inv: any, idx: number) => {
+                    const qty = inv.quantity ?? inv.stock ?? 0;
+                    const min = inv.minQuantity ?? inv.minStock ?? 0;
+                    const name = inv.productName || inv.product?.name || "—";
+                    const warehouse =
+                      inv.warehouseName || inv.warehouse?.name || "—";
+                    return (
+                      <div
+                        key={idx}
+                        className="border border-gray-100 rounded-lg p-3"
+                      >
+                        <p className="text-xs font-medium text-gray-700 truncate">
+                          {name}
+                        </p>
+                        <p className="text-xs text-gray-400 mb-2">
+                          {warehouse}
+                        </p>
+                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden mb-1">
+                          <div
+                            className="h-full rounded-full bg-red-400"
+                            style={{ width: "100%" }}
+                          />
+                        </div>
+                        <div className="flex justify-between text-xs">
+                          <span className="text-red-600 font-medium">
+                            {qty.toLocaleString()}
+                          </span>
+                          <span className="text-gray-400">
+                            min: {min.toLocaleString()}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}
