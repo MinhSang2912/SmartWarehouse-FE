@@ -109,9 +109,7 @@ export default function InventoryTracking() {
       setInventories(activeInventories);
       setWarehouses(activeWarehouses);
     } catch (err: any) {
-      setError(
-        "❌ " + (err.response?.data?.message || "Lỗi tải dữ liệu tồn kho"),
-      );
+      setError("❌ " + (err.response?.data || "Lỗi tải dữ liệu tồn kho"));
     } finally {
       setLoading(false);
     }

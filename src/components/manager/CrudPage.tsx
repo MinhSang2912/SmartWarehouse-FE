@@ -79,7 +79,7 @@ export default function CrudPage({
       const data = res.data || res;
       setRows(data.map(mapRow));
     } catch (err: any) {
-      setError("❌ " + (err.response?.data?.message || "Lỗi tải dữ liệu"));
+      setError("❌ " + (err.response?.data || "Lỗi tải dữ liệu"));
     } finally {
       setLoading(false);
     }
@@ -94,7 +94,16 @@ export default function CrudPage({
     setIsModalOpen(true);
   };
 
+  // ==================== LOGIC CAN MODIFY (ĐÃ SỬA) ====================
+  const canModify = (row: any): boolean => {
+    return row?.isActive !== false; // Cho phép khi isActive = true hoặc không tồn tại trường này
+  };
+
   const handleEdit = (row: any) => {
+    if (!canModify(row)) {
+      alert("Không thể chỉnh sửa mục đã ngừng hoạt động.");
+      return;
+    }
     setEditingRow(row);
     setIsModalOpen(true);
   };
@@ -104,13 +113,18 @@ export default function CrudPage({
   };
 
   const handleDelete = async (row: any) => {
-    if (!window.confirm(`Xóa "${row.name || row.id}"?`)) return;
+    if (!canModify(row)) {
+      alert("Không thể xóa mục đã ngừng hoạt động.");
+      return;
+    }
+    if (!window.confirm(`Xóa ${row.name || row.id}?`)) return;
+
     try {
       await deleteFn(row.id);
       alert("✅ Xóa thành công!");
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi khi xóa"));
+      alert("❌ " + (err.response?.data || "Lỗi khi xóa"));
     }
   };
 
@@ -128,7 +142,7 @@ export default function CrudPage({
       setIsModalOpen(false);
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi khi lưu"));
+      alert("❌ " + (err.response?.data || "Lỗi khi lưu"));
     } finally {
       setSubmitting(false);
     }
@@ -260,15 +274,39 @@ export default function CrudPage({
                             <Eye size={16} />
                           </button>
                         )}
+
+                        {/* Button Edit */}
                         <button
                           onClick={() => handleEdit(row)}
-                          className="p-1.5 text-gray-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
+                          disabled={!canModify(row)}
+                          className={`p-1.5 rounded-lg transition-colors ${
+                            canModify(row)
+                              ? "text-gray-400 hover:text-violet-600 hover:bg-violet-50"
+                              : "text-gray-300 cursor-not-allowed opacity-50"
+                          }`}
+                          title={
+                            canModify(row)
+                              ? "Chỉnh sửa"
+                              : "Không thể chỉnh sửa mục đã ngừng hoạt động"
+                          }
                         >
                           <Pencil size={15} />
                         </button>
+
+                        {/* Button Delete */}
                         <button
                           onClick={() => handleDelete(row)}
-                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+                          disabled={!canModify(row)}
+                          className={`p-1.5 rounded-lg transition-colors ${
+                            canModify(row)
+                              ? "text-gray-400 hover:text-red-600 hover:bg-red-50"
+                              : "text-gray-300 cursor-not-allowed opacity-50"
+                          }`}
+                          title={
+                            canModify(row)
+                              ? "Xóa"
+                              : "Không thể xóa mục đã ngừng hoạt động"
+                          }
                         >
                           <Trash2 size={15} />
                         </button>

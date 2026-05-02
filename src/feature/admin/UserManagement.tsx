@@ -38,7 +38,7 @@ export default function UserManagement() {
 
       setUsers(mapped);
     } catch (err: any) {
-      setError("❌ " + (err.response?.data?.message || "Lỗi tải người dùng"));
+      setError("❌ " + (err.response?.data || "Lỗi tải người dùng"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -131,7 +131,7 @@ export default function UserManagement() {
       console.error(err);
       const msg =
         err.response?.data?.message ||
-        err.response?.data?.title ||
+        err.response?.data ||
         "Lỗi khi lưu người dùng";
       alert("❌ " + msg);
     } finally {
@@ -151,7 +151,7 @@ export default function UserManagement() {
         alert("✅ Xóa người dùng thành công!");
         fetchUsers();
       } catch (err: any) {
-        const msg = err.response?.data?.message || "Lỗi khi xóa người dùng";
+        const msg = err.response?.data || "Lỗi khi xóa người dùng";
         alert("❌ " + msg);
       }
     }

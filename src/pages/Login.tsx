@@ -6,6 +6,7 @@ export default function Login() {
   const [username, setUsername] = useState<string>("");
   const [password, setPassword] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>("");
 
   const login = useAuthStore((state) => state.login);
   const navigate = useNavigate();
@@ -13,26 +14,32 @@ export default function Login() {
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setLoading(true);
+    setError(""); // Reset lỗi cũ
 
-    const role = await login(username, password);
+    try {
+      const role = await login(username, password);
 
-    if (role === "admin") {
-      navigate("/admin", { replace: true });
-    } else if (role === "staff") {
-      navigate("/staff", { replace: true });
-    } else if (role === "manager") {
-      navigate("/manager", { replace: true });
-    } else {
-      alert("Sai tài khoản hoặc mật khẩu");
+      // Điều hướng theo role
+      if (role === "admin") {
+        navigate("/admin", { replace: true });
+      } else if (role === "manager") {
+        navigate("/manager", { replace: true });
+      } else if (role === "staff") {
+        navigate("/staff", { replace: true });
+      }
+    } catch (err: any) {
+      const errorMessage =
+        err.message || "Đã xảy ra lỗi khi đăng nhập. Vui lòng thử lại sau.";
+      setError(errorMessage);
+    } finally {
       setLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-white flex items-stretch font-sans">
-      {/* CỘT TRÁI: Hình ảnh/Giới thiệu (Chỉ hiện trên desktop) */}
+      {/* CỘT TRÁI - Hình ảnh (chỉ hiện trên desktop) */}
       <div className="hidden lg:flex lg:w-3/5 bg-blue-600 relative overflow-hidden flex-col justify-center px-16">
-        {/* Trang trí nền */}
         <div className="absolute top-0 right-0 -mt-20 -mr-20 w-96 h-96 bg-blue-500 rounded-full opacity-50 blur-3xl"></div>
         <div className="absolute bottom-0 left-0 -mb-20 -ml-20 w-80 h-80 bg-blue-400 rounded-full opacity-30 blur-3xl"></div>
 
@@ -59,7 +66,7 @@ export default function Login() {
           </div>
 
           <h2 className="text-5xl font-extrabold text-white leading-tight mb-6">
-            Quản lý kho bãi <br />{" "}
+            Quản lý kho bãi <br />
             <span className="text-blue-200">thời gian thực.</span>
           </h2>
           <p className="text-blue-100 text-lg leading-relaxed mb-8 opacity-90">
@@ -69,10 +76,10 @@ export default function Login() {
         </div>
       </div>
 
-      {/* CỘT PHẢI: Form đăng nhập */}
+      {/* CỘT PHẢI - Form đăng nhập */}
       <div className="flex-1 flex flex-col justify-center px-8 md:px-20 lg:px-24 bg-gray-50/50">
         <div className="max-w-md w-full mx-auto">
-          {/* Logo mobile */}
+          {/* Logo trên mobile */}
           <div className="lg:hidden flex items-center gap-2 mb-10">
             <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
               <svg
@@ -101,6 +108,13 @@ export default function Login() {
             </p>
           </div>
 
+          {/* Hiển thị thông báo lỗi từ backend */}
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-2xl text-sm font-medium">
+              {error}
+            </div>
+          )}
+
           <form onSubmit={handleLogin} className="space-y-6">
             <div className="space-y-2">
               <label className="text-sm font-bold text-gray-700 ml-1">
@@ -112,6 +126,7 @@ export default function Login() {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
+                disabled={loading}
               />
             </div>
 
@@ -120,12 +135,12 @@ export default function Login() {
                 <label className="text-sm font-bold text-gray-700">
                   Mật khẩu
                 </label>
-                <a
+                {/* <a
                   href="#"
                   className="text-xs font-bold text-blue-600 hover:text-blue-700"
                 >
                   Quên mật khẩu?
-                </a>
+                </a> */}
               </div>
               <input
                 type="password"
@@ -134,10 +149,11 @@ export default function Login() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
+                disabled={loading}
               />
             </div>
 
-            <div className="flex items-center gap-2 px-1">
+            {/* <div className="flex items-center gap-2 px-1">
               <input
                 type="checkbox"
                 id="remember"
@@ -149,7 +165,7 @@ export default function Login() {
               >
                 Ghi nhớ đăng nhập
               </label>
-            </div>
+            </div> */}
 
             <button
               type="submit"
@@ -157,9 +173,13 @@ export default function Login() {
               className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-2xl shadow-lg shadow-blue-200 transition-all duration-300 active:scale-[0.98] disabled:opacity-70 flex items-center justify-center gap-3"
             >
               {loading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
-              ) : null}
-              {loading ? "ĐANG XỬ LÝ..." : "ĐĂNG NHẬP NGAY"}
+                <>
+                  <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+                  ĐANG ĐĂNG NHẬP...
+                </>
+              ) : (
+                "ĐĂNG NHẬP NGAY"
+              )}
             </button>
           </form>
 

@@ -18,7 +18,7 @@ export default function WarehouseManagement() {
       const res = await warehouseApi.getWarehouses();
       const rawData = res.data || res;
 
-      const mapped = rawData.map((w: any, index: number) => ({
+      const mapped = rawData.map((w: any) => ({
         id: w.id,
         name: w.name || "Không có",
         address: w.address || "Không có",
@@ -30,7 +30,7 @@ export default function WarehouseManagement() {
 
       setWarehouses(mapped);
     } catch (err: any) {
-      setError(" ❌ " + (err.response?.data?.message || "Lỗi tải kho hàng"));
+      setError(" ❌ " + (err.response?.data || "Lỗi tải kho hàng"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -85,7 +85,7 @@ export default function WarehouseManagement() {
       alert(" ✅ Xóa thành công!");
       fetchWarehouses();
     } catch (err: any) {
-      alert(" ❌ " + (err.response?.data?.message || "Xóa thất bại!"));
+      alert(" ❌ " + (err.response?.data || "Xóa thất bại!"));
     }
   };
 
@@ -110,7 +110,7 @@ export default function WarehouseManagement() {
       setIsModalOpen(false);
       fetchWarehouses();
     } catch (err: any) {
-      alert(" ❌ " + (err.response?.data?.message || "Lỗi khi lưu kho hàng!"));
+      alert(" ❌ " + (err.response?.data || "Lỗi khi lưu kho hàng!"));
     } finally {
       setSubmitting(false);
     }

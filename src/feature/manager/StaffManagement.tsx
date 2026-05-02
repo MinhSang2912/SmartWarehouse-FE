@@ -70,7 +70,17 @@ export default function StaffManagement() {
     setIsModalOpen(true);
   };
 
+  // ==================== LOGIC CAN MODIFY (ĐÃ SỬA) ====================
+  const canModify = (row: any): boolean => {
+    return row?.isActive !== false; // Không cho phép khi isActive = false
+  };
+
   const handleEdit = (row: any) => {
+    if (!canModify(row)) {
+      alert("Không thể chỉnh sửa nhân viên đã ngừng hoạt động.");
+      return;
+    }
+
     const formatDateForInput = (dateStr: string) => {
       if (!dateStr || dateStr === "—") return "";
       const parts = dateStr.split("/");
@@ -88,13 +98,19 @@ export default function StaffManagement() {
   };
 
   const handleDelete = async (row: any) => {
+    if (!canModify(row)) {
+      alert("Không thể xóa nhân viên đã ngừng hoạt động.");
+      return;
+    }
+
     if (!window.confirm(`Xóa nhân viên "${row.username}"?`)) return;
+
     try {
       await userApi.deleteUser(row.id);
       alert("✅ Xóa nhân viên thành công!");
       fetchUsers();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi khi xóa"));
+      alert("❌ " + (err.response?.data || "Lỗi khi xóa"));
     }
   };
 
@@ -309,15 +325,38 @@ export default function StaffManagement() {
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
+                        {/* Button Edit */}
                         <button
                           onClick={() => handleEdit(u)}
-                          className="p-1.5 text-gray-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
+                          disabled={!canModify(u)}
+                          className={`p-1.5 rounded-lg transition-colors ${
+                            canModify(u)
+                              ? "text-gray-400 hover:text-violet-600 hover:bg-violet-50"
+                              : "text-gray-300 cursor-not-allowed opacity-50"
+                          }`}
+                          title={
+                            canModify(u)
+                              ? "Chỉnh sửa"
+                              : "Không thể chỉnh sửa nhân viên đã ngừng hoạt động"
+                          }
                         >
                           <Pencil size={13} />
                         </button>
+
+                        {/* Button Delete */}
                         <button
                           onClick={() => handleDelete(u)}
-                          className="p-1.5 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                          disabled={!canModify(u)}
+                          className={`p-1.5 rounded-lg transition-colors ${
+                            canModify(u)
+                              ? "text-gray-400 hover:text-red-500 hover:bg-red-50"
+                              : "text-gray-300 cursor-not-allowed opacity-50"
+                          }`}
+                          title={
+                            canModify(u)
+                              ? "Xóa"
+                              : "Không thể xóa nhân viên đã ngừng hoạt động"
+                          }
                         >
                           <Trash2 size={13} />
                         </button>

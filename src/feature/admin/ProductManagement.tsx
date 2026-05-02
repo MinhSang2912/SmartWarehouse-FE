@@ -47,7 +47,7 @@ export default function ProductManagement() {
 
       setProducts(mapped);
     } catch (err: any) {
-      setError("❌ " + (err.response?.data?.message || "Lỗi tải sản phẩm"));
+      setError("❌ " + (err.response?.data || "Lỗi tải sản phẩm"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -117,7 +117,7 @@ export default function ProductManagement() {
       alert("✅ Xóa thành công!");
       fetchProducts();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Xóa thất bại!"));
+      alert("❌ " + (err.response?.data || "Xóa thất bại!"));
     }
   };
 

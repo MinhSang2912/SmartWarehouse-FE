@@ -63,7 +63,7 @@ export default function InventoryManagement() {
       setWarehouses(warehouseList);
       setInventory(sorted);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Lỗi tải dữ liệu tồn kho");
+      setError(err.response?.data || "Lỗi tải dữ liệu tồn kho");
       console.error(err);
     } finally {
       setLoading(false);
@@ -100,7 +100,7 @@ export default function InventoryManagement() {
       alert("Xóa thành công!");
       fetchInventory();
     } catch (err: any) {
-      alert(err.response?.data?.message || "Xóa thất bại!");
+      alert(err.response?.data || "Xóa thất bại!");
     }
   };
 

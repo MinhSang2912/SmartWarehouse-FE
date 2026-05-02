@@ -28,7 +28,7 @@ export default function CategoryManagement() {
 
       setCategories(mapped);
     } catch (err: any) {
-      setError(" ❌ " + (err.response?.data?.message || "Lỗi tải danh mục"));
+      setError(" ❌ " + (err.response?.data || "Lỗi tải danh mục"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -86,7 +86,7 @@ export default function CategoryManagement() {
       fetchCategories(); // Refresh danh sách
     } catch (err: any) {
       console.error(err);
-      const msg = err.response?.data?.message || "Không thể xóa danh mục này!";
+      const msg = err.response?.data || "Không thể xóa danh mục này!";
       alert(" ❌ " + msg);
     } finally {
       setDeletingId(null);
@@ -118,7 +118,7 @@ export default function CategoryManagement() {
       console.error(err);
       const msg =
         err.response?.data?.message ||
-        err.response?.data?.title ||
+        err.response?.data ||
         "Lỗi khi lưu danh mục";
       alert(" ❌ " + msg);
     } finally {

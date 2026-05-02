@@ -87,7 +87,7 @@ export default function InventoryManagement() {
       setInventories(activeInventories);
       setWarehouses(activeWarehouses);
     } catch (err: any) {
-      setError("❌ " + (err.response?.data?.message || "Lỗi tải dữ liệu"));
+      setError("❌ " + (err.response?.data || "Lỗi tải dữ liệu"));
     } finally {
       setLoading(false);
     }
@@ -128,7 +128,7 @@ export default function InventoryManagement() {
       setEditingRow(null);
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi cập nhật"));
+      alert("❌ " + (err.response?.data || "Lỗi cập nhật"));
     } finally {
       setSaving(false);
     }

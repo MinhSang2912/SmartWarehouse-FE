@@ -6,7 +6,7 @@ export const inventoryApi = {
     return res.data;
   },
   updateInventory: async (data: any) => {
-    const res = await axiosClient.patch("/inventories", data);
+    const res = await axiosClient.put("/inventories", data);
     return res.data;
   },
 

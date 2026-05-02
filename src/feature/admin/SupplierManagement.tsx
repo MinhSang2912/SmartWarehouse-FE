@@ -30,7 +30,7 @@ export default function SupplierManagement() {
 
       setSuppliers(mapped);
     } catch (err: any) {
-      setError(err.response?.data?.message || "Lỗi tải nhà cung cấp");
+      setError(err.response?.data || "Lỗi tải nhà cung cấp");
       console.error(err);
     } finally {
       setLoading(false);
@@ -89,7 +89,7 @@ export default function SupplierManagement() {
       alert(" ✅ Xóa thành công!");
       fetchSuppliers();
     } catch (err: any) {
-      alert(" ❌ " + (err.response?.data?.message || "Xóa thất bại!"));
+      alert(" ❌ " + (err.response?.data || "Xóa thất bại!"));
     }
   };
 
@@ -115,7 +115,7 @@ export default function SupplierManagement() {
       setIsModalOpen(false);
       fetchSuppliers();
     } catch (err: any) {
-      alert(" ❌ " + (err.response?.data?.message || "Lỗi khi lưu!"));
+      alert(" ❌ " + (err.response?.data || "Lỗi khi lưu!"));
     } finally {
       setSubmitting(false);
     }

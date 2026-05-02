@@ -178,7 +178,7 @@ export default function AdminDashboard() {
       icon: <Boxes size={18} />,
       color: "text-violet-600",
       iconBg: "bg-violet-50",
-      sub: `${stats.totalCategories} danh mục`,
+      sub: `sản phẩm`,
     },
     {
       label: "Người dùng",

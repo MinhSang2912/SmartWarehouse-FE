@@ -10,7 +10,7 @@ export const categoryApi = {
     return res.data;
   },
   updateCategory: async (id: number, data: any) => {
-    const res = await axiosClient.patch(`/categories/${id}`, data);
+    const res = await axiosClient.put(`/categories/${id}`, data);
     return res.data;
   },
   deleteCategory: async (id: number) => {

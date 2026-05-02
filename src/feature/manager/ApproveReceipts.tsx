@@ -204,7 +204,7 @@ export default function ApproveReceipts() {
       alert(`✅ Đã duyệt phiếu #${r.code}`);
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi khi duyệt phiếu"));
+      alert("❌ " + (err.response?.data || "Lỗi khi duyệt phiếu"));
     } finally {
       setProcessing(null);
     }
@@ -226,7 +226,7 @@ export default function ApproveReceipts() {
       alert(`✅ Đã từ chối phiếu #${r.code}`);
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data?.message || "Lỗi khi từ chối phiếu"));
+      alert("❌ " + (err.response?.data || "Lỗi khi từ chối phiếu"));
     } finally {
       setProcessing(null);
     }

@@ -192,7 +192,7 @@ export default function StockAlerts() {
             {paginatedAlerts.map((alert) => (
               <div
                 key={alert.id}
-                className={`flex gap-4 p-4 rounded-xl border ${getContainerClass(alert)} min-h-[140px] flex-col`}
+                className={`flex gap-4 p-4 rounded-xl border ${getContainerClass(alert)} min-h-35 flex-col`}
               >
                 <div className="flex items-start gap-4 flex-1">
                   <div className="mt-1">{getIcon(alert)}</div>

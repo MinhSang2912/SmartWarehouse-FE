@@ -13,12 +13,12 @@ interface User {
 interface AuthState {
   user: User | null;
   token: string | null;
-  login: (username: string, password: string) => Promise<UserRole | null>;
+  login: (username: string, password: string) => Promise<UserRole>;
   logout: () => void;
   isAuthenticated: () => boolean;
 }
 
-// Map roleId từ backend → role string dùng trong frontend
+// Map roleId từ backend sang role string
 const roleMap: Record<number, UserRole> = {
   1: "admin",
   2: "manager",
@@ -31,25 +31,25 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       token: null,
 
-      login: async (
-        username: string,
-        password: string,
-      ): Promise<UserRole | null> => {
+      login: async (username: string, password: string): Promise<UserRole> => {
         try {
           const response = await axiosClient.post("/auth/login", {
             username,
             password,
           });
 
-          if (!response.data) return null;
-
           const data = response.data;
 
-          // Cấu trúc response: { token, user: { id, username, roleId } }
+          if (!data?.token || !data?.user) {
+            throw new Error("Thông tin đăng nhập không hợp lệ");
+          }
+
           const roleId: number = data.user.roleId;
           const role = roleMap[roleId];
 
-          if (!role) return null; // roleId không hợp lệ
+          if (!role) {
+            throw new Error("Vai trò người dùng không hợp lệ");
+          }
 
           const user: User = {
             id: data.user.id,
@@ -59,8 +59,15 @@ export const useAuthStore = create<AuthState>()(
 
           set({ user, token: data.token });
           return role;
-        } catch {
-          return null;
+        } catch (error: any) {
+          // Truyền lỗi từ backend ra ngoài để component hiển thị
+          if (error.response?.data?.message) {
+            throw new Error(error.response.data.message);
+          }
+          if (error.response?.data) {
+            throw new Error(error.response.data);
+          }
+          throw error;
         }
       },
 

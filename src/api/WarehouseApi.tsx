@@ -9,7 +9,7 @@ export const warehouseApi = {
     return res.data;
   },
   updateWarehouse: async (id: number, data: any) => {
-    const res = await axiosClient.patch(`/warehouses/${id}`, data);
+    const res = await axiosClient.put(`/warehouses/${id}`, data);
     return res.data;
   },
   deleteWarehouse: async (id: number) => {
