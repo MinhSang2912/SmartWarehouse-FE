@@ -26,15 +26,6 @@ const StockAlerts = lazy(() => import("../feature/staff/StockAlerts"));
 export default function StaffHome() {
   const [activeMenu, setActiveMenu] = useState<MenuType>("dashboard");
 
-  const titles: Record<MenuType, string> = {
-    dashboard: "Tổng quan",
-    "import-receipt": "Lập phiếu nhập kho",
-    "export-receipt": "Lập phiếu xuất kho",
-    "inventory-tracking": "Theo dõi tồn kho",
-    "receipt-history": "Lịch sử lập phiếu",
-    "stock-alerts": "Thông báo hàng tồn kho",
-  };
-
   const renderContent = () => {
     switch (activeMenu) {
       case "import-receipt":
@@ -63,7 +54,7 @@ export default function StaffHome() {
       <Sidebar activeMenu={activeMenu} onMenuChange={setActiveMenu} />
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Header title={titles[activeMenu]} />
+        <Header />
 
         <main className="flex-1 p-6 overflow-auto">
           <Suspense

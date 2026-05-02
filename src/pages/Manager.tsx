@@ -34,16 +34,6 @@ const StaffManagement = lazy(
 export default function ManagerHome() {
   const [activeMenu, setActiveMenu] = useState<ManagerMenuType>("dashboard");
 
-  // const titles: Record<ManagerMenuType, string> = {
-  //   dashboard: "Tổng quan",
-  //   "approve-receipts": "Duyệt phiếu nhập / xuất",
-  //   products: "Quản lý sản phẩm",
-  //   categories: "Quản lý danh mục",
-  //   suppliers: "Quản lý nhà cung cấp",
-  //   inventory: "Báo cáo & Tồn kho",
-  //   staff: "Quản lý nhân viên",
-  // };
-
   const renderContent = () => {
     switch (activeMenu) {
       case "dashboard":
