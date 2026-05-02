@@ -19,7 +19,7 @@ export default function CategoryManagement() {
       const res = await categoryApi.getCategories();
       const rawData = res.data || res;
 
-      const mapped = rawData.map((c: any, index: number) => ({
+      const mapped = rawData.map((c: any) => ({
         id: c.id,
         name: c.name || "Không có",
         description: c.description || "Không có",

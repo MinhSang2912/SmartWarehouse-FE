@@ -18,7 +18,7 @@ export default function SupplierManagement() {
       const res = await supplierApi.getSuppliers();
       const rawData = res.data || res;
 
-      const mapped = rawData.map((s: any, index: number) => ({
+      const mapped = rawData.map((s: any) => ({
         id: s.id,
         name: s.name || "Không có",
         contactPerson: s.contactPerson || "Không có",
