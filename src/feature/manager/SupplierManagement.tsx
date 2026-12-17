@@ -4,16 +4,18 @@ import { supplierApi } from "../../api/SupplierApi";
 export default function SupplierManagement() {
   return (
     <CrudPage
-      title="Quản lý nhà cung cấp"
-      subtitle="Thêm, sửa, xóa thông tin nhà cung cấp"
-      // ==================== CÁC CỘT TRONG BẢNG ====================
+      title="Nhà cung cấp"
+      addButtonLabel="Thêm nhà cung cấp"
+      addTitle="Thêm nhà cung cấp mới"
+      editTitle="Chỉnh sửa nhà cung cấp"
+      searchPlaceholder="Tìm theo tên nhà cung cấp, người liên hệ..."
       columns={[
-        { key: "id", label: "ID" },
+        { key: "id", label: "Mã" },
         { key: "name", label: "Tên nhà cung cấp" },
-        { key: "contactPerson", label: "Người liên lạc" },
+        { key: "contactPerson", label: "Người liên hệ" },
+        { key: "phone", label: "Số điện thoại" },
         { key: "isActive", label: "Trạng thái" },
       ]}
-      // ==================== FORM THÊM / SỬA ====================
       fields={[
         {
           key: "name",
@@ -23,7 +25,7 @@ export default function SupplierManagement() {
         },
         {
           key: "contactPerson",
-          label: "Người liên lạc",
+          label: "Người liên hệ",
           type: "text",
           required: false,
         },
@@ -42,11 +44,10 @@ export default function SupplierManagement() {
         {
           key: "address",
           label: "Địa chỉ",
-          type: "text",
+          type: "textarea",
           required: false,
         },
       ]}
-      // ==================== API & DATA MAPPING ====================
       fetchFn={supplierApi.getSuppliers}
       mapRow={(s: any) => ({
         id: s.id,
@@ -56,8 +57,6 @@ export default function SupplierManagement() {
         phone: s.phone || "—",
         address: s.address || "—",
         isActive: s.isActive ?? true,
-
-        // Giá trị dùng cho form (nếu sau này thêm field isActive)
         isActiveValue: String(s.isActive ?? true),
       })}
       createFn={(data) => supplierApi.createSupplier(data)}
@@ -72,25 +71,17 @@ export default function SupplierManagement() {
         isActive: data.isActive === "true" || data.isActive === true,
       })}
       searchKeys={["name", "contactPerson"]}
-      // ==================== XEM CHI TIẾT (ĐÃ FIX HOÀN CHỈNH) ====================
       showDetailButton={true}
       detailTitle="Chi tiết nhà cung cấp"
       detailFields={[
         { key: "id", label: "Mã nhà cung cấp" },
         { key: "name", label: "Tên nhà cung cấp" },
-        { key: "contactPerson", label: "Người liên lạc" },
+        { key: "contactPerson", label: "Người liên hệ" },
         { key: "email", label: "Email" },
         { key: "phone", label: "Số điện thoại" },
         { key: "address", label: "Địa chỉ", isLongText: true },
-        {
-          key: "isActive",
-          label: "Trạng thái",
-          isStatus: true,
-        },
+        { key: "isActive", label: "Trạng thái", isStatus: true },
       ]}
-      // ==================== TITLE MODAL ====================
-      addTitle="Thêm nhà cung cấp mới"
-      editTitle="Chỉnh sửa nhà cung cấp"
     />
   );
 }

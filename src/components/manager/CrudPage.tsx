@@ -1,5 +1,15 @@
 import { useState, useEffect } from "react";
-import { Search, Plus, Pencil, Trash2, RefreshCw, Eye } from "lucide-react";
+import {
+  Search,
+  Plus,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  Eye,
+  X,
+  AlertCircle,
+  Inbox,
+} from "lucide-react";
 import AdminModalForm from "../../components/admin/ModalForm";
 
 export interface CrudField {
@@ -28,8 +38,9 @@ interface CrudPageProps {
   deleteFn: (id: any) => Promise<any>;
   buildPayload?: (data: any) => any;
   searchKeys?: string[];
+  searchPlaceholder?: string;
+  addButtonLabel?: string;
 
-  // Hỗ trợ xem chi tiết
   showDetailButton?: boolean;
   detailTitle?: string;
   detailFields?: Array<{
@@ -37,16 +48,15 @@ interface CrudPageProps {
     label: string;
     isStatus?: boolean;
     isLongText?: boolean;
+    isPrice?: boolean;
   }>;
 
-  // Title động cho modal
   addTitle?: string;
   editTitle?: string;
 }
 
 export default function CrudPage({
   title,
-  subtitle,
   columns,
   fields,
   fetchFn,
@@ -56,6 +66,8 @@ export default function CrudPage({
   deleteFn,
   buildPayload,
   searchKeys = ["name"],
+  searchPlaceholder = "Tìm kiếm...",
+  addButtonLabel = "Thêm mới",
   showDetailButton = false,
   detailTitle = "Chi tiết",
   detailFields = [],
@@ -76,10 +88,10 @@ export default function CrudPage({
     setError(null);
     try {
       const res = await fetchFn();
-      const data = res.data || res;
+      const data = res.data || res || [];
       setRows(data.map(mapRow));
     } catch (err: any) {
-      setError("❌ " + (err.response?.data || "Lỗi tải dữ liệu"));
+      setError(err.response?.data || "Không thể tải dữ liệu.");
     } finally {
       setLoading(false);
     }
@@ -94,10 +106,7 @@ export default function CrudPage({
     setIsModalOpen(true);
   };
 
-  // ==================== LOGIC CAN MODIFY (ĐÃ SỬA) ====================
-  const canModify = (row: any): boolean => {
-    return row?.isActive !== false; // Cho phép khi isActive = true hoặc không tồn tại trường này
-  };
+  const canModify = (row: any): boolean => row?.isActive !== false;
 
   const handleEdit = (row: any) => {
     if (!canModify(row)) {
@@ -117,14 +126,18 @@ export default function CrudPage({
       alert("Không thể xóa mục đã ngừng hoạt động.");
       return;
     }
-    if (!window.confirm(`Xóa ${row.name || row.id}?`)) return;
+    if (
+      !window.confirm(`Bạn có chắc muốn xóa "${row.name || row.id}" không?`)
+    ) {
+      return;
+    }
 
     try {
       await deleteFn(row.id);
-      alert("✅ Xóa thành công!");
+      alert("Đã xóa thành công.");
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data || "Lỗi khi xóa"));
+      alert(err.response?.data || "Không thể xóa mục này.");
     }
   };
 
@@ -134,15 +147,15 @@ export default function CrudPage({
       const payload = buildPayload ? buildPayload(data) : data;
       if (editingRow?.id) {
         await updateFn(editingRow.id, payload);
-        alert("✅ Cập nhật thành công!");
+        alert("Cập nhật thành công.");
       } else {
         await createFn(payload);
-        alert("✅ Thêm mới thành công!");
+        alert("Thêm mới thành công.");
       }
       setIsModalOpen(false);
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data || "Lỗi khi lưu"));
+      alert(err.response?.data || "Không thể lưu dữ liệu.");
     } finally {
       setSubmitting(false);
     }
@@ -156,133 +169,168 @@ export default function CrudPage({
     ),
   );
 
+  const formatCell = (col: CrudColumn, row: any) => {
+    const val = row[col.key];
+    if (col.key === "isActive") {
+      return (
+        <span
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full ${
+            row.isActive
+              ? "bg-emerald-50 text-emerald-700"
+              : "bg-slate-100 text-slate-500"
+          }`}
+        >
+          <span
+            className={`w-1.5 h-1.5 rounded-full ${
+              row.isActive ? "bg-emerald-500" : "bg-slate-400"
+            }`}
+          />
+          {row.isActive ? "Đang hoạt động" : "Ngừng hoạt động"}
+        </span>
+      );
+    }
+    if (col.key === "price") {
+      return (
+        <span className="font-semibold text-slate-800">
+          {Number(val || 0).toLocaleString("vi-VN")} ₫
+        </span>
+      );
+    }
+    if (col.key === "id") {
+      return <span className="font-mono text-xs text-slate-400">{val}</span>;
+    }
+    if (col.key === "sku") {
+      return (
+        <span className="font-mono text-xs text-slate-600 bg-slate-50 border border-slate-100 px-2 py-0.5 rounded-md">
+          {val || "—"}
+        </span>
+      );
+    }
+    if (col.key === "name") {
+      return <span className="font-medium text-slate-900">{val || "—"}</span>;
+    }
+    return val !== null && val !== undefined && val !== "" ? val : "—";
+  };
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800">{title}</h2>
-          {subtitle && <p className="text-sm text-gray-400">{subtitle}</p>}
+      {/* Thanh công cụ */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            type="text"
+            placeholder={searchPlaceholder}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
+          />
         </div>
-        <div className="flex gap-2">
+
+        <div className="flex items-center gap-2.5">
           <button
             onClick={fetchData}
             disabled={loading}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50"
           >
-            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />{" "}
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             Làm mới
           </button>
           <button
             onClick={handleAdd}
-            className="flex items-center gap-2 px-4 py-1.5 text-sm bg-violet-600 text-white rounded-lg hover:bg-violet-700 transition-colors"
+            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-violet-600 text-white rounded-xl hover:bg-violet-700 transition-colors shadow-sm"
           >
-            <Plus size={14} /> Thêm mới
+            <Plus size={15} />
+            {addButtonLabel}
           </button>
         </div>
       </div>
 
       {error && (
-        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-          {error}
+        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm flex items-center gap-2">
+          <AlertCircle size={16} className="shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
-      <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-        <div className="p-4 border-b border-gray-50">
-          <div className="relative max-w-sm">
-            <Search
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
-            />
-            <input
-              type="text"
-              placeholder="Tìm kiếm..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-300"
-            />
-          </div>
-        </div>
-
+      {/* Bảng dữ liệu */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
+              <tr className="bg-slate-50/80 border-b border-slate-200/80">
                 {columns.map((col) => (
                   <th
                     key={col.key}
-                    className="text-left text-xs font-semibold text-gray-400 px-4 py-3"
+                    className={`text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5 whitespace-nowrap ${
+                      col.key === "id" ? "w-16" : ""
+                    }`}
                   >
                     {col.label}
                   </th>
                 ))}
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-3 w-28">
+                <th className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5 w-28 whitespace-nowrap">
                   Thao tác
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
                   <td
                     colSpan={columns.length + 1}
-                    className="text-center py-10 text-gray-400"
+                    className="text-center py-14 text-slate-400"
                   >
-                    Đang tải...
+                    <div className="w-6 h-6 border-2 border-slate-200 border-t-violet-600 rounded-full animate-spin mx-auto mb-2" />
+                    <span className="text-sm">Đang tải dữ liệu...</span>
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
                   <td
                     colSpan={columns.length + 1}
-                    className="text-center py-10 text-gray-400"
+                    className="text-center py-14 text-slate-400"
                   >
-                    Không có dữ liệu
+                    <Inbox size={26} className="mx-auto mb-2 text-slate-300" />
+                    <p className="text-sm">Không có dữ liệu phù hợp</p>
                   </td>
                 </tr>
               ) : (
                 filtered.map((row, idx) => (
                   <tr
                     key={row.id ?? idx}
-                    className="hover:bg-gray-50 transition-colors"
+                    className="hover:bg-slate-50/70 transition-colors"
                   >
                     {columns.map((col) => (
-                      <td key={col.key} className="px-4 py-3 text-gray-700">
-                        {col.key === "isActive" ? (
-                          <span
-                            className={`inline-block px-3 py-1 text-xs font-medium rounded-full ${
-                              row.isActive
-                                ? "bg-green-100 text-green-700"
-                                : "bg-red-100 text-red-700"
-                            }`}
-                          >
-                            {row.isActive ? "Hoạt động" : "Ngừng hoạt động"}
-                          </span>
-                        ) : (
-                          (row[col.key] ?? "—")
-                        )}
+                      <td
+                        key={col.key}
+                        className="px-5 py-3.5 text-slate-700"
+                      >
+                        {formatCell(col, row)}
                       </td>
                     ))}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-1">
+                    <td className="px-5 py-3.5">
+                      <div className="flex items-center justify-center gap-1">
                         {showDetailButton && (
                           <button
                             onClick={() => handleViewDetail(row)}
-                            className="p-1.5 text-gray-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
+                            className="p-1.5 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
                             title="Xem chi tiết"
                           >
-                            <Eye size={16} />
+                            <Eye size={15} />
                           </button>
                         )}
 
-                        {/* Button Edit */}
                         <button
                           onClick={() => handleEdit(row)}
                           disabled={!canModify(row)}
                           className={`p-1.5 rounded-lg transition-colors ${
                             canModify(row)
-                              ? "text-gray-400 hover:text-violet-600 hover:bg-violet-50"
-                              : "text-gray-300 cursor-not-allowed opacity-50"
+                              ? "text-slate-400 hover:text-violet-600 hover:bg-violet-50"
+                              : "text-slate-300 cursor-not-allowed opacity-40"
                           }`}
                           title={
                             canModify(row)
@@ -293,14 +341,13 @@ export default function CrudPage({
                           <Pencil size={15} />
                         </button>
 
-                        {/* Button Delete */}
                         <button
                           onClick={() => handleDelete(row)}
                           disabled={!canModify(row)}
                           className={`p-1.5 rounded-lg transition-colors ${
                             canModify(row)
-                              ? "text-gray-400 hover:text-red-600 hover:bg-red-50"
-                              : "text-gray-300 cursor-not-allowed opacity-50"
+                              ? "text-slate-400 hover:text-red-600 hover:bg-red-50"
+                              : "text-slate-300 cursor-not-allowed opacity-40"
                           }`}
                           title={
                             canModify(row)
@@ -332,51 +379,71 @@ export default function CrudPage({
         fields={fields}
         initialData={editingRow || {}}
         onSubmit={handleSubmit}
-        submitLabel={submitting ? "Đang lưu..." : "Lưu"}
+        submitLabel={submitting ? "Đang lưu..." : "Lưu thay đổi"}
+        accentColor="violet"
       />
 
       {/* Modal Xem Chi Tiết */}
       {viewingRow && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
           onClick={() => setViewingRow(null)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 overflow-hidden"
+            className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-xl max-h-[90vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-8 py-5 border-b bg-gray-50 flex items-center justify-between">
-              <h3 className="text-xl font-semibold">{detailTitle}</h3>
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                {detailTitle}
+              </h3>
               <button
                 onClick={() => setViewingRow(null)}
-                className="text-3xl text-gray-400 hover:text-gray-600"
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
               >
-                ×
+                <X size={18} />
               </button>
             </div>
 
-            <div className="p-8 space-y-6">
+            <div className="p-6 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 gap-4">
               {detailFields.map((field) => (
-                <div key={field.key} className="flex flex-col">
-                  <span className="text-xs uppercase tracking-widest text-gray-500 mb-1">
+                <div
+                  key={field.key}
+                  className={`p-3.5 rounded-xl border border-slate-100 ${
+                    field.isLongText ? "sm:col-span-2 bg-slate-50/70" : ""
+                  }`}
+                >
+                  <span className="block text-xs text-slate-400 mb-1">
                     {field.label}
                   </span>
                   {field.isStatus ? (
                     <span
-                      className={`inline-block w-fit px-4 py-1.5 text-sm font-medium rounded-full ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-medium rounded-full ${
                         viewingRow[field.key]
-                          ? "bg-green-100 text-green-700"
-                          : "bg-red-100 text-red-700"
+                          ? "bg-emerald-50 text-emerald-700"
+                          : "bg-slate-100 text-slate-500"
                       }`}
                     >
-                      {viewingRow[field.key] ? "Hoạt động" : "Ngừng hoạt động"}
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          viewingRow[field.key]
+                            ? "bg-emerald-500"
+                            : "bg-slate-400"
+                        }`}
+                      />
+                      {viewingRow[field.key]
+                        ? "Đang hoạt động"
+                        : "Ngừng hoạt động"}
                     </span>
-                  ) : field.isLongText ? (
-                    <p className="text-gray-700 whitespace-pre-wrap">
-                      {viewingRow[field.key] || "—"}
+                  ) : field.isPrice || field.key === "price" ? (
+                    <p className="text-sm font-semibold text-slate-900">
+                      {Number(viewingRow[field.key] || 0).toLocaleString(
+                        "vi-VN",
+                      )}{" "}
+                      ₫
                     </p>
                   ) : (
-                    <p className="text-lg font-medium text-gray-800">
+                    <p className="text-sm font-medium text-slate-800 whitespace-pre-wrap">
                       {viewingRow[field.key] || "—"}
                     </p>
                   )}
@@ -384,10 +451,10 @@ export default function CrudPage({
               ))}
             </div>
 
-            <div className="px-8 py-5 border-t bg-gray-50 flex justify-end">
+            <div className="px-6 py-3.5 border-t border-slate-100 bg-slate-50/60 flex justify-end">
               <button
                 onClick={() => setViewingRow(null)}
-                className="px-6 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 rounded-lg"
+                className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors"
               >
                 Đóng
               </button>

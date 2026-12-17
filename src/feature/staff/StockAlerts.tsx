@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
 import {
   AlertTriangle,
-  ArrowDown,
-  ArrowUp,
+  ArrowDownToLine,
+  ArrowUpFromLine,
   RefreshCw,
   ChevronLeft,
   ChevronRight,
+  Inbox,
 } from "lucide-react";
 import { inventoryApi, inventoryLogApi } from "../../api/InventoryApi";
 
@@ -15,21 +16,24 @@ interface StockAlert {
   level?: "critical" | "warning";
   title: string;
   description: string;
-  time: string; // Text hiển thị cho người dùng
-  timestamp: string; // Dùng để sắp xếp (ISO string)
+  time: string;
+  timestamp: string;
   quantity?: number;
   actionType?: "Import" | "Export";
   createdBy?: string;
   code?: string;
 }
 
+type FilterType = "all" | "low-stock" | "log";
+
 export default function StockAlerts() {
   const [alerts, setAlerts] = useState<StockAlert[]>([]);
+  const [filter, setFilter] = useState<FilterType>("all");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const PAGE_SIZE = 5;
+  const PAGE_SIZE = 7;
 
   const fetchAlerts = async () => {
     setLoading(true);
@@ -44,7 +48,6 @@ export default function StockAlerts() {
       const inventories = invRes.data || invRes || [];
       const logs = logRes.data || logRes || [];
 
-      // ==================== CẢNH BÁO TỒN KHO THẤP ====================
       const lowStockAlerts: StockAlert[] = inventories
         .filter((inv: any) => {
           const qty = inv.quantity ?? 0;
@@ -60,18 +63,17 @@ export default function StockAlerts() {
           const isCritical = qty <= 0 || qty < min * 0.5;
 
           return {
-            id: `low-${inv.productId || Date.now()}`,
+            id: `low-${inv.productId || inv.id || Math.random()}`,
             type: "low-stock",
             level: isCritical ? "critical" : "warning",
-            title: `${name} — ${isCritical ? "Tồn kho cực thấp" : "Sắp hết hàng"}`,
-            description: `Tồn kho hiện tại: ${qty.toLocaleString()} — dưới mức tối thiểu ${min.toLocaleString()}${warehouse ? ` (${warehouse})` : ""}. Cần lập phiếu nhập.`,
-            time: "Vừa cập nhật",
-            timestamp: new Date().toISOString(), // Low stock luôn coi là mới nhất
+            title: `${name} — ${isCritical ? "Thiếu hàng nghiêm trọng" : "Sắp hết hàng"}`,
+            description: `Tồn hiện tại: ${qty.toLocaleString("vi-VN")} (mức tối thiểu: ${min.toLocaleString("vi-VN")})${warehouse ? ` tại ${warehouse}` : ""}. Cần lập phiếu nhập bổ sung.`,
+            time: "Cập nhật hiện tại",
+            timestamp: new Date().toISOString(),
             quantity: qty,
           };
         });
 
-      // ==================== LỊCH SỬ LOG (quan trọng: lấy createdAt) ====================
       const logAlerts: StockAlert[] = logs.map((log: any, index: number) => {
         const isImport =
           log.type === "Import" || log.action?.toLowerCase().includes("import");
@@ -89,8 +91,10 @@ export default function StockAlerts() {
         return {
           id: safeId,
           type: "log",
-          title: log.code || "Cập nhật kho",
-          description: log.description || log.detail || log.note || "",
+          title: log.code
+            ? `${isImport ? "Nhập kho" : "Xuất kho"} · ${log.code}`
+            : "Biến động tồn kho",
+          description: log.description || log.detail || log.note || "Đã cập nhật số lượng tồn kho.",
           time: createdAt
             ? new Date(createdAt).toLocaleString("vi-VN", {
                 day: "2-digit",
@@ -100,7 +104,7 @@ export default function StockAlerts() {
                 minute: "2-digit",
               })
             : "—",
-          timestamp: createdAt, // ← Dùng createdAt để sắp xếp
+          timestamp: createdAt,
           quantity,
           actionType: isImport ? "Import" : "Export",
           createdBy: log.userName || log.username || "—",
@@ -108,7 +112,6 @@ export default function StockAlerts() {
         };
       });
 
-      // ==================== GỘP + SẮP XẾP THEO createdAt (MỚI NHẤT LÊN TRÊN) ====================
       const allAlerts = [...lowStockAlerts, ...logAlerts].sort(
         (a, b) =>
           new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime(),
@@ -118,7 +121,7 @@ export default function StockAlerts() {
       setCurrentPage(1);
     } catch (err: any) {
       console.error(err);
-      setError("❌ " + (err.response?.data?.message || "Lỗi tải thông báo"));
+      setError(err.response?.data?.message || "Không thể tải cảnh báo và nhật ký kho.");
     } finally {
       setLoading(false);
     }
@@ -128,103 +131,139 @@ export default function StockAlerts() {
     fetchAlerts();
   }, []);
 
-  const totalPages = Math.ceil(alerts.length / PAGE_SIZE);
-  const paginatedAlerts = alerts.slice(
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filter]);
+
+  const filteredAlerts =
+    filter === "all" ? alerts : alerts.filter((a) => a.type === filter);
+
+  const lowStockCount = alerts.filter((a) => a.type === "low-stock").length;
+  const logCount = alerts.filter((a) => a.type === "log").length;
+
+  const totalPages = Math.ceil(filteredAlerts.length / PAGE_SIZE);
+  const paginatedAlerts = filteredAlerts.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
 
   const getIcon = (alert: StockAlert) => {
-    if (alert.type === "low-stock")
-      return <AlertTriangle size={18} className="text-amber-600" />;
-    if (alert.actionType === "Import")
-      return <ArrowDown size={18} className="text-green-600" />;
-    return <ArrowUp size={18} className="text-red-600" />;
-  };
-
-  const getContainerClass = (alert: StockAlert) => {
     if (alert.type === "low-stock") {
-      return alert.level === "critical"
-        ? "bg-red-50 border-red-200"
-        : "bg-amber-50 border-amber-200";
+      return (
+        <div
+          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+            alert.level === "critical"
+              ? "bg-red-50 text-red-600"
+              : "bg-amber-50 text-amber-600"
+          }`}
+        >
+          <AlertTriangle size={17} />
+        </div>
+      );
     }
-    return "bg-white border-gray-200 hover:bg-gray-50";
+    if (alert.actionType === "Import") {
+      return (
+        <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+          <ArrowDownToLine size={17} />
+        </div>
+      );
+    }
+    return (
+      <div className="w-9 h-9 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <ArrowUpFromLine size={17} />
+      </div>
+    );
   };
 
   return (
-    <div className="max-w-3xl flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800">
-            Thông báo hàng tồn kho
-          </h2>
-          <p className="text-sm text-gray-400">
-            Cảnh báo tồn kho và lịch sử nhập/xuất
-          </p>
+    <div className="max-w-4xl mx-auto space-y-5">
+      {/* Thanh bộ lọc loại thông báo */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex bg-white border border-slate-200/80 rounded-xl p-1 gap-1">
+          {(
+            [
+              { key: "all", label: `Tất cả (${alerts.length})` },
+              { key: "low-stock", label: `Cảnh báo tồn thấp (${lowStockCount})` },
+              { key: "log", label: `Nhật ký nhập xuất (${logCount})` },
+            ] as { key: FilterType; label: string }[]
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setFilter(tab.key)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-colors ${
+                filter === tab.key
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
+
         <button
           onClick={fetchAlerts}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50"
         >
-          <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
+          <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           Làm mới
         </button>
       </div>
 
       {error && (
-        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm mb-4">
+        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="flex-1 flex items-center justify-center text-gray-400">
-          Đang tải thông báo...
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-14 text-center text-slate-400">
+          <div className="w-6 h-6 border-2 border-slate-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-2" />
+          <p className="text-sm">Đang tải dữ liệu...</p>
         </div>
-      ) : alerts.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center text-gray-400">
-          Không có thông báo nào
+      ) : filteredAlerts.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-14 text-center text-slate-400">
+          <Inbox size={26} className="mx-auto mb-2 text-slate-300" />
+          <p className="text-sm">Không có thông báo hoặc nhật ký nào</p>
         </div>
       ) : (
-        <div className="flex flex-col flex-1 min-h-0">
-          <div className="flex-1 overflow-y-auto pr-2 space-y-3">
+        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div className="divide-y divide-slate-100">
             {paginatedAlerts.map((alert) => (
               <div
                 key={alert.id}
-                className={`flex gap-4 p-4 rounded-xl border ${getContainerClass(alert)} min-h-35 flex-col`}
+                className="flex items-start gap-4 p-5 hover:bg-slate-50/60 transition-colors"
               >
-                <div className="flex items-start gap-4 flex-1">
-                  <div className="mt-1">{getIcon(alert)}</div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between">
-                      <p className="font-medium text-gray-900">{alert.title}</p>
-                      {alert.quantity !== undefined && (
-                        <span
-                          className={`font-semibold text-sm ${
-                            alert.actionType === "Import"
-                              ? "text-green-600"
-                              : "text-red-600"
-                          }`}
-                        >
-                          {alert.actionType === "Import" ? "+" : ""}
-                          {alert.quantity.toLocaleString()}
-                        </span>
-                      )}
-                    </div>
+                {getIcon(alert)}
 
-                    <p className="text-sm text-gray-600 mt-1 line-clamp-2">
-                      {alert.description}
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-semibold text-slate-900">
+                      {alert.title}
                     </p>
+                    {alert.type === "log" && alert.quantity !== undefined && (
+                      <span
+                        className={`text-xs font-semibold px-2.5 py-0.5 rounded-full shrink-0 ${
+                          alert.actionType === "Import"
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-blue-50 text-blue-700"
+                        }`}
+                      >
+                        {alert.actionType === "Import" ? "+" : "-"}
+                        {Math.abs(alert.quantity).toLocaleString("vi-VN")}
+                      </span>
+                    )}
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between text-xs text-gray-500 mt-auto">
-                  <span>{alert.time}</span>
-                  <div className="flex items-center gap-4">
-                    {alert.createdBy && <span>• {alert.createdBy}</span>}
-                    {alert.code && (
-                      <span className="font-mono">• {alert.code}</span>
+                  <p className="text-sm text-slate-600 mt-1">
+                    {alert.description}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400 mt-2">
+                    <span>{alert.time}</span>
+                    {alert.createdBy && alert.createdBy !== "—" && (
+                      <span>· Thực hiện: {alert.createdBy}</span>
                     )}
                   </div>
                 </div>
@@ -233,20 +272,22 @@ export default function StockAlerts() {
           </div>
 
           {totalPages > 1 && (
-            <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-between text-sm bg-white">
-              <p className="text-gray-500">
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-xs">
+              <p className="text-slate-500">
                 Trang{" "}
-                <span className="font-medium text-gray-700">{currentPage}</span>{" "}
+                <span className="font-semibold text-slate-700">
+                  {currentPage}
+                </span>{" "}
                 / {totalPages}
               </p>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setCurrentPage((p) => Math.max(p - 1, 1))}
                   disabled={currentPage === 1}
-                  className="flex items-center gap-1 px-3 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="flex items-center gap-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-600"
                 >
-                  <ChevronLeft size={16} />
+                  <ChevronLeft size={14} />
                   Trước
                 </button>
                 <button
@@ -254,10 +295,10 @@ export default function StockAlerts() {
                     setCurrentPage((p) => Math.min(p + 1, totalPages))
                   }
                   disabled={currentPage === totalPages}
-                  className="flex items-center gap-1 px-3 py-2 border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  className="flex items-center gap-1 px-3 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed text-slate-600"
                 >
                   Sau
-                  <ChevronRight size={16} />
+                  <ChevronRight size={14} />
                 </button>
               </div>
             </div>

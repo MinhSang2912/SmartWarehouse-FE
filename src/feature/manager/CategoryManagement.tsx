@@ -4,11 +4,13 @@ import { categoryApi } from "../../api/CategoryApi";
 export default function CategoryManagement() {
   return (
     <CrudPage
-      title="Quản lý danh mục"
-      subtitle="Quản lý các danh mục sản phẩm"
-      // Bảng hiển thị
+      title="Danh mục"
+      addButtonLabel="Thêm danh mục"
+      addTitle="Thêm danh mục mới"
+      editTitle="Chỉnh sửa danh mục"
+      searchPlaceholder="Tìm theo tên danh mục..."
       columns={[
-        { key: "id", label: "ID" },
+        { key: "id", label: "Mã" },
         { key: "name", label: "Tên danh mục" },
         { key: "description", label: "Mô tả" },
         { key: "isActive", label: "Trạng thái" },

@@ -1,8 +1,15 @@
-// import { Bell } from "lucide-react";
-// import { useAuthStore } from "../../store/authStore";
+import { Calendar, LogOut } from "lucide-react";
+import { useAuthStore } from "../../store/authStore";
+import { useNavigate } from "react-router-dom";
 
-export default function Header() {
-  // const user = useAuthStore((state) => state.user);
+interface HeaderProps {
+  title: string;
+  subtitle?: string;
+}
+
+export default function Header({ title, subtitle }: HeaderProps) {
+  const logout = useAuthStore((state) => state.logout);
+  const navigate = useNavigate();
 
   const today = new Date().toLocaleDateString("vi-VN", {
     weekday: "long",
@@ -11,25 +18,37 @@ export default function Header() {
     year: "numeric",
   });
 
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
   return (
-    <header className="h-14 bg-white border-b border-gray-100 flex items-center px-6 gap-4 shrink-0">
-      <h1 className="flex-1 text-base font-semibold text-gray-800">
-        Trang Quản Lý
-      </h1>
-      <span className="text-xs text-gray-400 hidden sm:block">{today}</span>
-      <div className="flex items-center gap-2">
-        {/* <button className="relative w-8 h-8 rounded-lg bg-gray-50 border border-gray-200 flex items-center justify-center hover:bg-gray-100 transition-colors">
-          <Bell size={14} className="text-gray-500" />
-          <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full border-2 border-white" />
-        </button> */}
-        {/* <div className="flex items-center gap-2 pl-2 border-l border-gray-100">
-          <div className="w-7 h-7 rounded-full bg-violet-600 flex items-center justify-center text-white text-xs font-semibold">
-            {user?.username?.slice(0, 2).toUpperCase() || "MG"}
-          </div>
-          <span className="text-xs font-medium text-gray-700 hidden sm:block">
-            {user?.username}
-          </span>
-        </div> */}
+    <header className="h-16 bg-white border-b border-slate-200/80 px-6 lg:px-8 flex items-center justify-between gap-4 shrink-0">
+      <div className="min-w-0">
+        <h1 className="text-base font-semibold text-slate-900 truncate">
+          {title}
+        </h1>
+        {subtitle && (
+          <p className="text-xs text-slate-400 truncate hidden sm:block">
+            {subtitle}
+          </p>
+        )}
+      </div>
+
+      <div className="flex items-center gap-3 shrink-0">
+        <div className="hidden md:flex items-center gap-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200/70 px-3 py-1.5 rounded-lg">
+          <Calendar size={13} className="text-slate-400" />
+          <span className="capitalize">{today}</span>
+        </div>
+
+        <button
+          onClick={handleLogout}
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-red-600 bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 rounded-lg transition-colors"
+        >
+          <LogOut size={14} />
+          <span>Đăng xuất</span>
+        </button>
       </div>
     </header>
   );

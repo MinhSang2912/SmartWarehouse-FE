@@ -12,7 +12,6 @@ export default function ProductManagement() {
     { value: string; label: string }[]
   >([]);
 
-  // Load Danh mục chỉ lấy isActive = true
   useEffect(() => {
     categoryApi
       .getCategories()
@@ -29,7 +28,6 @@ export default function ProductManagement() {
       .catch(console.error);
   }, []);
 
-  // Load Nhà cung cấp chỉ lấy isActive = true
   useEffect(() => {
     supplierApi
       .getSuppliers()
@@ -39,7 +37,7 @@ export default function ProductManagement() {
           .filter((s: any) => s.isActive === true || s.isActive === 1)
           .map((s: any) => ({
             value: String(s.id),
-            label: s.name || s.supplierName || `Nhà cung cấp ${s.id}`,
+            label: s.name || s.supplierName || `Nhà cung cấp #${s.id}`,
           }));
         setSupplierOptions(activeSups);
       })
@@ -48,17 +46,20 @@ export default function ProductManagement() {
 
   return (
     <CrudPage
-      title="Quản lý sản phẩm"
-      subtitle="Thêm, sửa, xóa sản phẩm trong hệ thống"
+      title="Sản phẩm"
+      addButtonLabel="Thêm sản phẩm"
+      addTitle="Thêm sản phẩm mới"
+      editTitle="Chỉnh sửa sản phẩm"
+      searchPlaceholder="Tìm theo mã SKU hoặc tên sản phẩm..."
       columns={[
-        { key: "sku", label: "SKU" },
+        { key: "sku", label: "Mã SKU" },
         { key: "name", label: "Tên sản phẩm" },
-        { key: "price", label: "Giá" },
-        { key: "unit", label: "Đơn vị" },
+        { key: "price", label: "Đơn giá" },
+        { key: "unit", label: "Đơn vị tính" },
         { key: "isActive", label: "Trạng thái" },
       ]}
       fields={[
-        { key: "sku", label: "SKU", type: "text", required: true },
+        { key: "sku", label: "Mã SKU", type: "text", required: true },
         { key: "name", label: "Tên sản phẩm", type: "text", required: true },
         {
           key: "categoryId",
@@ -75,7 +76,7 @@ export default function ProductManagement() {
           options: supplierOptions,
         },
         { key: "unit", label: "Đơn vị tính", type: "text", required: true },
-        { key: "price", label: "Giá", type: "number", required: true },
+        { key: "price", label: "Đơn giá (₫)", type: "number", required: true },
         {
           key: "minThreshold",
           label: "Ngưỡng tồn tối thiểu",
@@ -101,20 +102,17 @@ export default function ProductManagement() {
         supplierName: p.supplierName || p.supplier?.name || "—",
         description: p.description || "",
         minThreshold: p.minThreshold || 0,
-
-        // Quan trọng: Phải map đúng để form update tự chọn
         categoryId: String(p.categoryId || p.category?.id || ""),
         supplierId: String(p.supplierId || p.supplier?.id || ""),
       })}
       createFn={(data) => productApi.createProduct(data)}
       updateFn={(id, data) => productApi.updateProduct(id, data)}
       deleteFn={(id) => productApi.deleteProduct(id)}
-      // ==================== SỬA Ở ĐÂY ====================
       buildPayload={(data) => ({
         sku: data.sku?.trim(),
         name: data.name?.trim(),
         categoryId: data.categoryId ? Number(data.categoryId) : null,
-        supplierId: data.supplierId ? Number(data.supplierId) : null, // Đảm bảo gửi đúng
+        supplierId: data.supplierId ? Number(data.supplierId) : null,
         unit: data.unit?.trim(),
         price: data.price ? Number(data.price) : 0,
         minThreshold: data.minThreshold ? Number(data.minThreshold) : null,
@@ -123,12 +121,12 @@ export default function ProductManagement() {
       showDetailButton={true}
       detailTitle="Chi tiết sản phẩm"
       detailFields={[
-        { key: "sku", label: "SKU" },
+        { key: "sku", label: "Mã SKU" },
         { key: "name", label: "Tên sản phẩm" },
         { key: "categoryName", label: "Danh mục" },
         { key: "supplierName", label: "Nhà cung cấp" },
-        { key: "price", label: "Giá" },
-        { key: "unit", label: "Đơn vị" },
+        { key: "price", label: "Đơn giá", isPrice: true },
+        { key: "unit", label: "Đơn vị tính" },
         { key: "minThreshold", label: "Ngưỡng tồn tối thiểu" },
         { key: "isActive", label: "Trạng thái", isStatus: true },
         { key: "description", label: "Mô tả", isLongText: true },

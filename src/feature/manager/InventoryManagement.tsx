@@ -2,10 +2,13 @@ import { useState, useEffect } from "react";
 import {
   Search,
   RefreshCw,
-  BarChart3,
+  Boxes,
   AlertTriangle,
   ChevronLeft,
   ChevronRight,
+  Pencil,
+  X,
+  Inbox,
 } from "lucide-react";
 
 import { inventoryApi } from "../../api/InventoryApi";
@@ -24,19 +27,19 @@ const statusCfg: Record<
   { label: string; badgeClass: string; rowClass: string }
 > = {
   sufficient: {
-    label: "Đủ hàng",
-    badgeClass: "bg-green-50 text-green-700",
+    label: "Ổn định",
+    badgeClass: "bg-emerald-50 text-emerald-700",
     rowClass: "",
   },
   low: {
     label: "Sắp hết",
     badgeClass: "bg-amber-50 text-amber-700",
-    rowClass: "bg-amber-50/30",
+    rowClass: "bg-amber-50/20",
   },
   out: {
-    label: "Thiếu hàng",
+    label: "Thiếu nghiêm trọng",
     badgeClass: "bg-red-50 text-red-600",
-    rowClass: "bg-red-50/30",
+    rowClass: "bg-red-50/25",
   },
 };
 
@@ -49,9 +52,8 @@ export default function InventoryManagement() {
   const [warehouseFilter, setWarehouseFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Phân trang
   const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 5;
+  const PAGE_SIZE = 8;
 
   const [editingRow, setEditingRow] = useState<any>(null);
   const [editQty, setEditQty] = useState("");
@@ -87,7 +89,7 @@ export default function InventoryManagement() {
       setInventories(activeInventories);
       setWarehouses(activeWarehouses);
     } catch (err: any) {
-      setError("❌ " + (err.response?.data || "Lỗi tải dữ liệu"));
+      setError(err.response?.data || "Không thể tải dữ liệu tồn kho.");
     } finally {
       setLoading(false);
     }
@@ -97,14 +99,12 @@ export default function InventoryManagement() {
     fetchData();
   }, []);
 
-  // Mặc định chọn kho đầu tiên (trong danh sách kho active)
   useEffect(() => {
     if (warehouses.length > 0 && warehouseFilter === "all") {
       setWarehouseFilter(String(warehouses[0].id));
     }
   }, [warehouses]);
 
-  // Reset trang về 1 khi thay đổi filter
   useEffect(() => {
     setCurrentPage(1);
   }, [search, warehouseFilter, statusFilter]);
@@ -124,11 +124,11 @@ export default function InventoryManagement() {
         quantity: Number(editQty),
         minQuantity: Number(editMin),
       });
-      alert("✅ Cập nhật tồn kho thành công!");
+      alert("Cập nhật tồn kho thành công.");
       setEditingRow(null);
       fetchData();
     } catch (err: any) {
-      alert("❌ " + (err.response?.data || "Lỗi cập nhật"));
+      alert(err.response?.data || "Không thể cập nhật tồn kho.");
     } finally {
       setSaving(false);
     }
@@ -148,7 +148,6 @@ export default function InventoryManagement() {
     );
   });
 
-  // Phân trang
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginatedInventories = filtered.slice(
     (currentPage - 1) * PAGE_SIZE,
@@ -193,81 +192,67 @@ export default function InventoryManagement() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800">
-            Báo cáo & Quản lý tồn kho
-          </h2>
-          <p className="text-sm text-gray-400">
-            Theo dõi và cập nhật tồn kho toàn hệ thống
-          </p>
+      {/* 3 Thẻ tóm tắt */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-medium text-slate-500">Tổng mặt hàng</p>
+            <div className="w-8 h-8 bg-violet-50 rounded-lg flex items-center justify-center">
+              <Boxes size={16} className="text-violet-600" />
+            </div>
+          </div>
+          <p className="text-2xl font-bold text-slate-900">{total}</p>
         </div>
-        <button
-          onClick={fetchData}
-          disabled={loading}
-          className="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
-        >
-          <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Làm
-          mới
-        </button>
-      </div>
 
-      {/* Summary */}
-      <div className="grid grid-cols-3 gap-4">
-        <div className="bg-white rounded-xl border border-gray-100 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-9 h-9 bg-violet-50 rounded-lg flex items-center justify-center">
-              <BarChart3 size={17} className="text-violet-600" />
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-medium text-slate-500">Sắp hết hàng</p>
+            <div className="w-8 h-8 bg-amber-50 rounded-lg flex items-center justify-center">
+              <AlertTriangle size={16} className="text-amber-600" />
             </div>
-            <p className="text-xs font-medium text-gray-400">Tổng mặt hàng</p>
           </div>
-          <p className="text-3xl font-bold text-violet-600">{total}</p>
+          <p className="text-2xl font-bold text-amber-600">{lowCount}</p>
         </div>
-        <div className="bg-white rounded-xl border border-amber-100 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-9 h-9 bg-amber-50 rounded-lg flex items-center justify-center">
-              <AlertTriangle size={17} className="text-amber-600" />
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-medium text-slate-500">
+              Thiếu nghiêm trọng
+            </p>
+            <div className="w-8 h-8 bg-red-50 rounded-lg flex items-center justify-center">
+              <AlertTriangle size={16} className="text-red-600" />
             </div>
-            <p className="text-xs font-medium text-gray-400">Sắp hết hàng</p>
           </div>
-          <p className="text-3xl font-bold text-amber-600">{lowCount}</p>
-        </div>
-        <div className="bg-white rounded-xl border border-red-100 p-5">
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-9 h-9 bg-red-50 rounded-lg flex items-center justify-center">
-              <AlertTriangle size={17} className="text-red-600" />
-            </div>
-            <p className="text-xs font-medium text-gray-400">Thiếu hàng</p>
-          </div>
-          <p className="text-3xl font-bold text-red-600">{outCount}</p>
+          <p className="text-2xl font-bold text-red-600">{outCount}</p>
         </div>
       </div>
 
       {error && (
-        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
           {error}
         </div>
       )}
 
-      {/* Filters */}
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
+      {/* Bộ lọc */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-52 max-w-sm">
           <Search
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
           />
           <input
             type="text"
-            placeholder="Tìm sản phẩm..."
+            placeholder="Tìm theo tên sản phẩm..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-300"
+            className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
           />
         </div>
+
         <select
           value={warehouseFilter}
           onChange={(e) => setWarehouseFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-300"
+          className="px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
         >
           <option value="all">Tất cả kho</option>
           {warehouses.map((w: any) => (
@@ -276,62 +261,75 @@ export default function InventoryManagement() {
             </option>
           ))}
         </select>
+
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-300"
+          className="px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
         >
           <option value="all">Tất cả trạng thái</option>
-          <option value="sufficient">Đủ hàng</option>
+          <option value="sufficient">Ổn định</option>
           <option value="low">Sắp hết</option>
-          <option value="out">Thiếu hàng</option>
+          <option value="out">Thiếu nghiêm trọng</option>
         </select>
+
+        <button
+          onClick={fetchData}
+          disabled={loading}
+          className="ml-auto flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50"
+        >
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          Làm mới
+        </button>
       </div>
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
+      {/* Bảng dữ liệu */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-3">
+              <tr className="bg-slate-50/80 border-b border-slate-100">
+                <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
                   Sản phẩm
                 </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-3">
-                  Kho
+                <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
+                  Kho hàng
                 </th>
-                <th className="text-right text-xs font-semibold text-gray-400 px-4 py-3">
-                  Tồn kho
+                <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
+                  Tồn hiện tại
                 </th>
-                <th className="text-right text-xs font-semibold text-gray-400 px-4 py-3">
-                  Tối thiểu
+                <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
+                  Mức tối thiểu
                 </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-3">
-                  Mức tồn
+                <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
+                  Tỷ lệ đáp ứng
                 </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-3">
+                <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
                   Trạng thái
                 </th>
-                <th className="px-4 py-3 w-20">Sửa</th>
+                <th className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5 w-20">
+                  Sửa
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
                   <td
                     colSpan={7}
-                    className="text-center py-10 text-sm text-gray-400"
+                    className="text-center py-14 text-sm text-slate-400"
                   >
-                    Đang tải...
+                    Đang tải dữ liệu...
                   </td>
                 </tr>
               ) : paginatedInventories.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}
-                    className="text-center py-10 text-sm text-gray-400"
+                    className="text-center py-14 text-slate-400"
                   >
-                    Không có dữ liệu
+                    <Inbox size={26} className="mx-auto mb-2 text-slate-300" />
+                    <p className="text-sm">Không có dữ liệu phù hợp</p>
                   </td>
                 </tr>
               ) : (
@@ -344,55 +342,56 @@ export default function InventoryManagement() {
                   return (
                     <tr
                       key={idx}
-                      className={`hover:bg-gray-50 transition-colors ${cfg.rowClass}`}
+                      className={`hover:bg-slate-50/70 transition-colors ${cfg.rowClass}`}
                     >
-                      <td className="px-4 py-3 font-medium text-gray-800">
+                      <td className="px-5 py-3.5 font-medium text-slate-900">
                         {inv.productName || inv.product?.name || "—"}
                       </td>
-                      <td className="px-4 py-3 text-gray-500">
+                      <td className="px-5 py-3.5 text-slate-500">
                         {inv.warehouseName || inv.warehouse?.name || "—"}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-semibold ${
+                        className={`px-5 py-3.5 text-right font-semibold ${
                           s === "out"
                             ? "text-red-600"
                             : s === "low"
                               ? "text-amber-600"
-                              : "text-gray-800"
+                              : "text-slate-800"
                         }`}
                       >
-                        {qty.toLocaleString()}
+                        {qty.toLocaleString("vi-VN")}
                       </td>
-                      <td className="px-4 py-3 text-right text-gray-400">
-                        {min.toLocaleString()}
+                      <td className="px-5 py-3.5 text-right text-slate-400">
+                        {min.toLocaleString("vi-VN")}
                       </td>
-                      <td className="px-4 py-3 w-32">
-                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                      <td className="px-5 py-3.5 w-36">
+                        <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
                           <div
                             className={`h-full rounded-full transition-all ${
                               pct <= 30
-                                ? "bg-red-400"
+                                ? "bg-red-500"
                                 : pct <= 60
-                                  ? "bg-amber-400"
-                                  : "bg-green-400"
+                                  ? "bg-amber-500"
+                                  : "bg-emerald-500"
                             }`}
                             style={{ width: `${pct}%` }}
                           />
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5">
                         <span
                           className={`text-xs font-medium px-2.5 py-1 rounded-full ${cfg.badgeClass}`}
                         >
                           {cfg.label}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5 text-center">
                         <button
                           onClick={() => handleEdit(inv)}
-                          className="text-xs text-violet-600 hover:text-violet-800 font-medium hover:underline"
+                          className="p-1.5 text-slate-400 hover:text-violet-600 hover:bg-violet-50 rounded-lg transition-colors"
+                          title="Điều chỉnh tồn kho"
                         >
-                          Sửa
+                          <Pencil size={15} />
                         </button>
                       </td>
                     </tr>
@@ -405,25 +404,27 @@ export default function InventoryManagement() {
 
         {/* Phân trang */}
         {!loading && filtered.length > 0 && (
-          <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between text-sm">
-            <div className="text-gray-500">
+          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-slate-500">
               Hiển thị{" "}
-              <span className="font-medium">
-                {(currentPage - 1) * PAGE_SIZE + 1} -{" "}
+              <span className="font-semibold text-slate-700">
+                {(currentPage - 1) * PAGE_SIZE + 1}–
                 {Math.min(currentPage * PAGE_SIZE, filtered.length)}
               </span>{" "}
-              của <span className="font-medium">{filtered.length}</span> sản
-              phẩm
+              trên tổng{" "}
+              <span className="font-semibold text-slate-700">
+                {filtered.length}
+              </span>{" "}
+              mặt hàng
             </div>
 
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-slate-600"
               >
-                <ChevronLeft size={16} />
-                Trước
+                <ChevronLeft size={14} /> Trước
               </button>
 
               {getPageNumbers().map((page, idx) => (
@@ -433,12 +434,12 @@ export default function InventoryManagement() {
                     typeof page === "number" && setCurrentPage(page)
                   }
                   disabled={page === "..."}
-                  className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium transition-colors ${
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg font-medium transition-colors ${
                     page === currentPage
                       ? "bg-violet-600 text-white"
                       : page === "..."
-                        ? "cursor-default text-gray-400"
-                        : "border border-gray-200 hover:bg-gray-50 text-gray-700"
+                        ? "cursor-default text-slate-400"
+                        : "bg-white border border-slate-200 hover:bg-slate-50 text-slate-600"
                   }`}
                 >
                   {page}
@@ -450,81 +451,86 @@ export default function InventoryManagement() {
                   setCurrentPage((p) => Math.min(totalPages, p + 1))
                 }
                 disabled={currentPage === totalPages}
-                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-slate-600"
               >
-                Sau <ChevronRight size={16} />
+                Sau <ChevronRight size={14} />
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Edit modal */}
+      {/* Modal điều chỉnh tồn kho */}
       {editingRow && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
           onClick={() => setEditingRow(null)}
         >
           <div
-            className="bg-white rounded-2xl shadow-xl w-full max-w-sm mx-4 p-6"
+            className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="text-base font-semibold text-gray-800">
-                Cập nhật tồn kho
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-base font-semibold text-slate-900">
+                Điều chỉnh tồn kho
               </h3>
               <button
                 onClick={() => setEditingRow(null)}
-                className="text-gray-400 hover:text-gray-600 text-xl"
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg"
               >
-                ×
+                <X size={18} />
               </button>
             </div>
-            <p className="text-sm font-medium text-gray-700 mb-4">
-              {editingRow.productName || editingRow.product?.name || "Sản phẩm"}{" "}
-              —{" "}
-              {editingRow.warehouseName || editingRow.warehouse?.name || "Kho"}
-            </p>
-            <div className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-gray-500">
-                  Số lượng tồn kho
+            <div className="p-6 space-y-4">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                <p className="text-sm font-semibold text-slate-800">
+                  {editingRow.productName ||
+                    editingRow.product?.name ||
+                    "Sản phẩm"}
+                </p>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {editingRow.warehouseName || editingRow.warehouse?.name || "—"}
+                </p>
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-600">
+                  Số lượng tồn hiện tại
                 </label>
                 <input
                   type="number"
                   value={editQty}
                   onChange={(e) => setEditQty(e.target.value)}
                   min={0}
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-300"
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
                 />
               </div>
-              <div className="space-y-1">
-                <label className="text-xs font-medium text-gray-500">
-                  Tồn kho tối thiểu
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-600">
+                  Mức tồn kho tối thiểu
                 </label>
                 <input
                   type="number"
                   value={editMin}
                   onChange={(e) => setEditMin(e.target.value)}
                   min={0}
-                  className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-300"
+                  className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl focus:outline-none focus:border-violet-500 focus:ring-4 focus:ring-violet-500/10"
                 />
               </div>
-            </div>
-            <div className="flex gap-3 mt-5">
-              <button
-                onClick={() => setEditingRow(null)}
-                className="flex-1 py-2.5 border border-gray-200 text-sm text-gray-600 rounded-lg hover:bg-gray-50 transition-colors"
-              >
-                Hủy
-              </button>
-              <button
-                onClick={handleSave}
-                disabled={saving}
-                className="flex-1 py-2.5 bg-violet-600 text-white text-sm rounded-lg hover:bg-violet-700 transition-colors disabled:opacity-60"
-              >
-                {saving ? "Đang lưu..." : "Lưu"}
-              </button>
+              <div className="flex justify-end gap-2.5 pt-2">
+                <button
+                  onClick={() => setEditingRow(null)}
+                  className="px-4 py-2 border border-slate-200 text-sm font-medium text-slate-600 rounded-xl hover:bg-slate-50"
+                >
+                  Hủy
+                </button>
+                <button
+                  onClick={handleSave}
+                  disabled={saving}
+                  className="px-5 py-2 bg-violet-600 text-white text-sm font-medium rounded-xl hover:bg-violet-700 disabled:opacity-60"
+                >
+                  {saving ? "Đang lưu..." : "Lưu thay đổi"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

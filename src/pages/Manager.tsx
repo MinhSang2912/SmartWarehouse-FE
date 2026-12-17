@@ -31,6 +31,37 @@ const StaffManagement = lazy(
   () => import("../feature/manager/StaffManagement"),
 );
 
+const pageMeta: Record<ManagerMenuType, { title: string; subtitle: string }> = {
+  dashboard: {
+    title: "Tổng quan kho",
+    subtitle: "Theo dõi hoạt động nhập xuất và tình trạng hàng tồn",
+  },
+  "approve-receipts": {
+    title: "Phê duyệt phiếu",
+    subtitle: "Kiểm tra và duyệt các phiếu nhập kho, xuất kho từ nhân viên",
+  },
+  products: {
+    title: "Danh sách sản phẩm",
+    subtitle: "Quản lý thông tin hàng hóa và ngưỡng tồn tối thiểu",
+  },
+  categories: {
+    title: "Danh mục sản phẩm",
+    subtitle: "Phân nhóm hàng hóa theo danh mục",
+  },
+  suppliers: {
+    title: "Nhà cung cấp",
+    subtitle: "Quản lý thông tin các đối tác cung cấp hàng",
+  },
+  inventory: {
+    title: "Báo cáo tồn kho",
+    subtitle: "Theo dõi và điều chỉnh số lượng tồn kho theo từng kho",
+  },
+  staff: {
+    title: "Quản lý nhân sự",
+    subtitle: "Danh sách quản lý và nhân viên vận hành kho",
+  },
+};
+
 export default function ManagerHome() {
   const [activeMenu, setActiveMenu] = useState<ManagerMenuType>("dashboard");
 
@@ -51,29 +82,31 @@ export default function ManagerHome() {
       case "staff":
         return <StaffManagement />;
       default:
-        return (
-          <div className="text-center py-12 text-gray-400 text-sm">
-            Tính năng đang được phát triển...
-          </div>
-        );
+        return <Dashboard />;
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex overflow-hidden">
+    <div className="h-screen bg-slate-50 flex overflow-hidden">
       <Sidebar activeMenu={activeMenu} onMenuChange={setActiveMenu} />
-      <div className="flex-1 flex flex-col overflow-hidden">
-        <Header />
-        <main className="flex-1 p-6 overflow-auto">
-          <Suspense
-            fallback={
-              <div className="flex justify-center py-12 text-gray-400 text-sm">
-                Đang tải...
-              </div>
-            }
-          >
-            {renderContent()}
-          </Suspense>
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <Header
+          title={pageMeta[activeMenu].title}
+          subtitle={pageMeta[activeMenu].subtitle}
+        />
+        <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+          <div className="max-w-7xl mx-auto">
+            <Suspense
+              fallback={
+                <div className="flex items-center justify-center py-20 text-sm text-slate-400">
+                  <div className="w-5 h-5 border-2 border-slate-200 border-t-violet-600 rounded-full animate-spin mr-3" />
+                  Đang tải nội dung...
+                </div>
+              }
+            >
+              {renderContent()}
+            </Suspense>
+          </div>
         </main>
       </div>
     </div>

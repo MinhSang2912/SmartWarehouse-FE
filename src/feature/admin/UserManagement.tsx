@@ -1,17 +1,18 @@
 import { useState, useEffect } from "react";
+import { Plus, RefreshCw, Search } from "lucide-react";
 import { userApi } from "../../api/UserApi";
 import AdminModalForm from "../../components/admin/ModalForm";
 import DataTable from "../../components/admin/DataTable";
 
 export default function UserManagement() {
   const [users, setUsers] = useState<any[]>([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<any>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Lấy danh sách người dùng
   const fetchUsers = async () => {
     setLoading(true);
     setError(null);
@@ -21,23 +22,28 @@ export default function UserManagement() {
 
       const mapped = data.map((u: any) => ({
         id: u.id,
-        username: u.username || "Không có",
-        fullName: u.fullName || "Không có",
-        email: u.email || "Không có",
-        phone: u.phone || "Không có",
+        username: u.username || "—",
+        fullName: u.fullName || "—",
+        email: u.email || "—",
+        phone: u.phone || "—",
         dateofBirth: u.dateOfBirth
           ? new Date(u.dateOfBirth).toLocaleDateString("vi-VN")
-          : "Không có",
+          : "—",
         roleName:
           u.roleName ||
-          (u.roleId === 1 ? "Admin" : u.roleId === 2 ? "Quản lý" : "Nhân viên"),
+          (u.roleId === 1
+            ? "Quản trị viên"
+            : u.roleId === 2
+              ? "Quản lý kho"
+              : "Nhân viên kho"),
+        roleId: u.roleId,
         isActive: u.isActive ?? true,
-        status: u.isActive ? "Hoạt động" : "Không hoạt động",
+        status: u.isActive ? "Đang hoạt động" : "Ngừng hoạt động",
       }));
 
       setUsers(mapped);
     } catch (err: any) {
-      setError("❌ " + (err.response?.data || "Lỗi tải người dùng"));
+      setError(err.response?.data || "Không thể tải danh sách tài khoản.");
       console.error(err);
     } finally {
       setLoading(false);
@@ -53,31 +59,16 @@ export default function UserManagement() {
     setIsModalOpen(true);
   };
 
-  // Kiểm tra có phải Admin không
   const isAdmin = (user: any) => {
-    return user.roleName === "Admin";
+    return user.roleId === 1 || user.roleName === "Admin" || user.roleName === "Quản trị viên";
   };
 
-  // Kiểm tra có được phép chỉnh sửa / xóa không
   const canModify = (user: any) => {
     return user.isActive === true && !isAdmin(user);
   };
 
-  const handleEdit = (row: any) => {
-    if (!canModify(row)) {
-      alert("❌ Bạn không thể chỉnh sửa người dùng này!");
-      return;
-    }
-
-    const preparedData = prepareUserDataForForm(row);
-    setEditingUser(preparedData);
-    setIsModalOpen(true);
-  };
-
-  // Chuẩn bị dữ liệu cho form chỉnh sửa
   const prepareUserDataForForm = (row: any) => {
-    const sanitize = (val: any) =>
-      val === "— " || val === "Không có" ? null : val;
+    const sanitize = (val: any) => (val === "—" || val === "Không có" ? "" : val);
 
     const formatDate = (dateStr: string) => {
       if (!dateStr || dateStr === "—") return "";
@@ -95,12 +86,23 @@ export default function UserManagement() {
       phone: sanitize(row.phone),
       dateofBirth: formatDate(row.dateofBirth),
       roleId:
-        row.roleName === "Quản lý"
+        row.roleId === 2 || row.roleName === "Quản lý" || row.roleName === "Quản lý kho"
           ? "2"
-          : row.roleName === "Nhân viên"
+          : row.roleId === 3 || row.roleName === "Nhân viên" || row.roleName === "Nhân viên kho"
             ? "3"
             : "",
     };
+  };
+
+  const handleEdit = (row: any) => {
+    if (!canModify(row)) {
+      alert("Không thể chỉnh sửa tài khoản Quản trị viên hoặc tài khoản đã ngừng hoạt động.");
+      return;
+    }
+
+    const preparedData = prepareUserDataForForm(row);
+    setEditingUser(preparedData);
+    setIsModalOpen(true);
   };
 
   const handleSubmit = async (data: any) => {
@@ -118,10 +120,10 @@ export default function UserManagement() {
 
       if (editingUser?.id) {
         await userApi.updateUser(editingUser.id, payload);
-        alert("✅ Cập nhật người dùng thành công!");
+        alert("Cập nhật tài khoản thành công.");
       } else {
         await userApi.createUser(payload);
-        alert("✅ Thêm người dùng thành công!");
+        alert("Tạo tài khoản mới thành công.");
       }
 
       setIsModalOpen(false);
@@ -131,8 +133,8 @@ export default function UserManagement() {
       const msg =
         err.response?.data?.message ||
         err.response?.data ||
-        "Lỗi khi lưu người dùng";
-      alert("❌ " + msg);
+        "Không thể lưu thông tin tài khoản.";
+      alert(msg);
     } finally {
       setSubmitting(false);
     }
@@ -140,65 +142,125 @@ export default function UserManagement() {
 
   const handleDelete = async (row: any) => {
     if (!canModify(row)) {
-      alert("❌ Bạn không thể xóa người dùng này!");
+      alert("Không thể xóa tài khoản Quản trị viên hoặc tài khoản đã ngừng hoạt động.");
       return;
     }
 
-    if (window.confirm(`Bạn có chắc muốn xóa người dùng "${row.username}"?`)) {
+    if (window.confirm(`Bạn có chắc muốn ngừng kích hoạt tài khoản "${row.username}"?`)) {
       try {
         await userApi.deleteUser(row.id);
-        alert("✅ Xóa người dùng thành công!");
+        alert("Đã xóa tài khoản thành công.");
         fetchUsers();
       } catch (err: any) {
-        const msg = err.response?.data || "Lỗi khi xóa người dùng";
-        alert("❌ " + msg);
+        const msg = err.response?.data || "Không thể xóa tài khoản.";
+        alert(msg);
       }
     }
   };
 
+  const filtered = users.filter((u) => {
+    const q = search.toLowerCase();
+    return (
+      u.username.toLowerCase().includes(q) ||
+      u.fullName.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q)
+    );
+  });
+
+  const formatRoleLabel = (roleName: string) => {
+    if (roleName === "Admin" || roleName === "Quản trị viên") {
+      return (
+        <span className="inline-block px-2.5 py-0.5 text-xs font-medium rounded-full bg-blue-50 text-blue-700">
+          Quản trị viên
+        </span>
+      );
+    }
+    if (roleName === "Manager" || roleName === "Quản lý" || roleName === "Quản lý kho") {
+      return (
+        <span className="inline-block px-2.5 py-0.5 text-xs font-medium rounded-full bg-violet-50 text-violet-700">
+          Quản lý kho
+        </span>
+      );
+    }
+    return (
+      <span className="inline-block px-2.5 py-0.5 text-xs font-medium rounded-full bg-slate-100 text-slate-600">
+        Nhân viên kho
+      </span>
+    );
+  };
+
   return (
     <div className="space-y-5">
-      <div className="flex justify-between items-center mb-6">
-        <div className="flex gap-3">
+      {/* Thanh công cụ */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Tìm theo tên đăng nhập, họ tên, email..."
+            className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-500/10"
+          />
+        </div>
+
+        <div className="flex items-center gap-2.5">
           <button
             onClick={fetchUsers}
             disabled={loading}
-            className="px-4 py-2 bg-gray-600 hover:bg-gray-700 text-white rounded-lg transition disabled:opacity-50"
+            className="flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50"
           >
-            ↻ Làm mới
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            Làm mới
           </button>
 
           <button
             onClick={handleAdd}
-            className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition"
+            className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-xl transition-colors shadow-sm"
           >
-            + Thêm người dùng
+            <Plus size={15} />
+            Thêm tài khoản
           </button>
         </div>
       </div>
 
       <DataTable
         columns={[
-          { key: "id", label: "ID" },
-          { key: "username", label: "Tên" },
+          { key: "id", label: "Mã" },
+          {
+            key: "username",
+            label: "Tên đăng nhập",
+            render: (val: string) => (
+              <span className="font-medium text-slate-900">{val}</span>
+            ),
+          },
           { key: "fullName", label: "Họ và tên" },
           { key: "email", label: "Email" },
-          { key: "dateofBirth", label: "Ngày sinh" },
           { key: "phone", label: "Số điện thoại" },
-          { key: "roleName", label: "Vai trò" },
+          {
+            key: "roleName",
+            label: "Vai trò",
+            render: (val: string) => formatRoleLabel(val),
+          },
           { key: "status", label: "Trạng thái" },
         ]}
-        data={users}
+        data={filtered}
         loading={loading}
         error={error}
         onEdit={handleEdit}
         onDelete={handleDelete}
+        canEdit={canModify}
+        canDelete={canModify}
+        emptyText="Không tìm thấy tài khoản nào"
       />
 
       <AdminModalForm
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
-        title={editingUser ? "Chỉnh sửa người dùng" : "Thêm người dùng mới"}
+        title={editingUser ? "Chỉnh sửa tài khoản" : "Thêm tài khoản mới"}
         fields={[
           {
             key: "username",
@@ -212,8 +274,8 @@ export default function UserManagement() {
             type: "text",
             required: !editingUser,
             placeholder: editingUser
-              ? "Để trống nếu không đổi"
-              : "Nhập mật khẩu bắt buộc",
+              ? "Để trống nếu không thay đổi mật khẩu"
+              : "Nhập mật khẩu",
           },
           {
             key: "fullName",
@@ -240,14 +302,14 @@ export default function UserManagement() {
             type: "select",
             required: true,
             options: [
-              { value: "2", label: "Quản lý" },
-              { value: "3", label: "Nhân viên" },
+              { value: "2", label: "Quản lý kho" },
+              { value: "3", label: "Nhân viên kho" },
             ],
           },
         ]}
         initialData={editingUser || {}}
         onSubmit={handleSubmit}
-        submitLabel={submitting ? "Đang lưu..." : "Lưu"}
+        submitLabel={submitting ? "Đang lưu..." : "Lưu tài khoản"}
       />
     </div>
   );

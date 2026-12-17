@@ -2,12 +2,11 @@ import { useState, useEffect } from "react";
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
-  Boxes,
+  Package,
   Users,
-  TrendingUp,
-  TrendingDown,
   RefreshCw,
   AlertTriangle,
+  CheckCircle2,
 } from "lucide-react";
 
 import { importApi } from "../../api/ImportApi";
@@ -16,17 +15,43 @@ import { inventoryApi } from "../../api/InventoryApi";
 import { userApi } from "../../api/UserApi";
 import { productApi } from "../../api/ProductApi";
 
-interface StatCard {
-  label: string;
-  value: string | number;
-  sub: string;
-  icon: React.ReactNode;
-  color: string;
-  iconBg: string;
-}
+const formatReceiptStatus = (raw: any) => {
+  const text = (raw?.statusDisplay || raw?.statusdisplay || raw?.status || "")
+    .toString()
+    .trim();
+  const lower = text.toLowerCase();
+
+  if (
+    lower === "pending" ||
+    text.includes("Đang đợi") ||
+    text.includes("Chờ duyệt") ||
+    lower === "0"
+  ) {
+    return { label: "Chờ duyệt", cls: "bg-slate-100 text-slate-600" };
+  }
+  if (
+    lower === "approved" ||
+    text.includes("Đã duyệt") ||
+    text.includes("Chấp nhận") ||
+    lower === "1"
+  ) {
+    return { label: "Đã duyệt", cls: "bg-blue-50 text-blue-700" };
+  }
+  if (lower === "completed" || text.includes("Hoàn thành") || lower === "3") {
+    return { label: "Hoàn thành", cls: "bg-emerald-50 text-emerald-700" };
+  }
+  if (lower === "rejected" || text.includes("Từ chối") || lower === "2") {
+    return { label: "Từ chối", cls: "bg-red-50 text-red-600" };
+  }
+  if (lower === "failed" || text.includes("Thất bại") || lower === "4") {
+    return { label: "Giao thất bại", cls: "bg-orange-50 text-orange-700" };
+  }
+  return { label: text || "Chờ duyệt", cls: "bg-slate-100 text-slate-600" };
+};
 
 export default function Dashboard() {
   const [loading, setLoading] = useState(true);
+  const [lastUpdated, setLastUpdated] = useState("");
   const [stats, setStats] = useState({
     totalImports: 0,
     totalExports: 0,
@@ -37,8 +62,7 @@ export default function Dashboard() {
   });
   const [recentImports, setRecentImports] = useState<any[]>([]);
   const [recentExports, setRecentExports] = useState<any[]>([]);
-  const [lowStockItems, setLowStockItems] = useState<any[]>([]);
-  const [outOfStockItems, setOutOfStockItems] = useState<any[]>([]); // ← Thêm state này
+  const [alertItems, setAlertItems] = useState<any[]>([]);
 
   const getStatus = (qty: number, min: number) => {
     if (qty <= 0 || qty < min * 0.5) return "out";
@@ -63,19 +87,16 @@ export default function Dashboard() {
       const users = userRes.data || userRes || [];
       const products = prodRes.data || prodRes || [];
 
-      // ==================== CHỈ LẤY INVENTORY ĐANG HOẠT ĐỘNG ====================
       const activeInventories = inventories.filter(
         (inv: any) => inv.isActive === true || inv.isActive === "true",
       );
 
-      // Low stock
       const lowStock = activeInventories.filter((inv: any) => {
         const qty = inv.quantity ?? inv.stock ?? 0;
         const min = inv.minQuantity ?? inv.minStock ?? 0;
         return getStatus(qty, min) === "low";
       });
 
-      // Out of stock
       const outOfStock = activeInventories.filter((inv: any) => {
         const qty = inv.quantity ?? inv.stock ?? 0;
         const min = inv.minQuantity ?? inv.minStock ?? 0;
@@ -90,35 +111,33 @@ export default function Dashboard() {
         totalImports: imports.length,
         totalExports: exports.length,
         totalProducts: products.length,
-        totalStaff: users.filter((u: any) => u.role === "Staff").length,
+        totalStaff: users.filter(
+          (u: any) => u.role === "Staff" || u.roleId === 3,
+        ).length,
         lowStockCount: lowStock.length,
         outOfStockCount: outOfStock.length,
       });
 
-      setRecentImports(
-        [...imports]
+      const sortDesc = (arr: any[]) =>
+        [...arr]
           .sort(
             (a: any, b: any) =>
               new Date(b.createdAt || 0).getTime() -
               new Date(a.createdAt || 0).getTime(),
           )
-          .slice(0, 5),
-      );
+          .slice(0, 5);
 
-      setRecentExports(
-        [...exports]
-          .sort(
-            (a: any, b: any) =>
-              new Date(b.createdAt || 0).getTime() -
-              new Date(a.createdAt || 0).getTime(),
-          )
-          .slice(0, 5),
-      );
+      setRecentImports(sortDesc(imports));
+      setRecentExports(sortDesc(exports));
 
-      setLowStockItems(lowStock.slice(0, 6));
-      setOutOfStockItems(outOfStock.slice(0, 6));
+      const combinedAlerts = [
+        ...outOfStock.map((i: any) => ({ ...i, _level: "out" })),
+        ...lowStock.map((i: any) => ({ ...i, _level: "low" })),
+      ].slice(0, 6);
+      setAlertItems(combinedAlerts);
+      setLastUpdated(new Date().toLocaleTimeString("vi-VN"));
     } catch (err) {
-      console.error("Lỗi tải dashboard:", err);
+      console.error("Lỗi tải dữ liệu tổng quan:", err);
     } finally {
       setLoading(false);
     }
@@ -128,38 +147,34 @@ export default function Dashboard() {
     fetchAll();
   }, []);
 
-  const statCards: StatCard[] = [
+  const statCards = [
     {
       label: "Tổng phiếu nhập",
       value: stats.totalImports,
-      sub: "Tất cả phiếu nhập",
+      sub: "Tất cả phiếu nhập kho",
       icon: <ArrowDownToLine size={18} />,
-      color: "text-blue-600",
-      iconBg: "bg-blue-50",
+      accent: "bg-blue-50 text-blue-600",
     },
     {
       label: "Tổng phiếu xuất",
       value: stats.totalExports,
-      sub: "Tất cả phiếu xuất",
+      sub: "Tất cả phiếu xuất kho",
       icon: <ArrowUpFromLine size={18} />,
-      color: "text-amber-600",
-      iconBg: "bg-amber-50",
+      accent: "bg-amber-50 text-amber-600",
     },
     {
       label: "Sản phẩm",
       value: stats.totalProducts,
-      sub: "Đang quản lý",
-      icon: <Boxes size={18} />,
-      color: "text-violet-600",
-      iconBg: "bg-violet-50",
+      sub: "Mặt hàng đang quản lý",
+      icon: <Package size={18} />,
+      accent: "bg-violet-50 text-violet-600",
     },
     {
       label: "Nhân viên kho",
       value: stats.totalStaff,
-      sub: "Đang hoạt động",
+      sub: "Nhân sự phụ trách kho",
       icon: <Users size={18} />,
-      color: "text-green-600",
-      iconBg: "bg-green-50",
+      accent: "bg-emerald-50 text-emerald-600",
     },
   ];
 
@@ -174,321 +189,311 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Top bar */}
+      {/* Thanh cập nhật */}
       <div className="flex items-center justify-between">
-        <p className="text-sm text-gray-400">
-          Cập nhật lúc {new Date().toLocaleTimeString("vi-VN")}
+        <p className="text-xs text-slate-400">
+          {lastUpdated
+            ? `Cập nhật lần cuối lúc ${lastUpdated}`
+            : "Đang tải số liệu..."}
         </p>
         <button
           onClick={fetchAll}
           disabled={loading}
-          className="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-50 transition-colors"
         >
           <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           Làm mới
         </button>
       </div>
 
-      {/* Stat cards */}
-      <div className="grid grid-cols-4 gap-4">
+      {/* 4 Thẻ chỉ số */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {statCards.map((card) => (
           <div
             key={card.label}
-            className="bg-white rounded-xl border border-gray-100 p-5"
+            className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
           >
-            <div className="flex items-start justify-between mb-3">
-              <p className="text-xs font-medium text-gray-400">{card.label}</p>
+            <div className="flex items-center justify-between mb-3">
+              <p className="text-xs font-medium text-slate-500">{card.label}</p>
               <div
-                className={`w-9 h-9 rounded-lg ${card.iconBg} flex items-center justify-center ${card.color}`}
+                className={`w-9 h-9 rounded-xl ${card.accent} flex items-center justify-center`}
               >
                 {card.icon}
               </div>
             </div>
-            <p className={`text-3xl font-bold ${card.color}`}>
-              {loading ? "—" : card.value.toLocaleString()}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">{card.sub}</p>
+            {loading ? (
+              <div className="h-8 w-20 bg-slate-100 rounded-lg animate-pulse" />
+            ) : (
+              <p className="text-2xl font-bold text-slate-900 tracking-tight">
+                {card.value.toLocaleString("vi-VN")}
+              </p>
+            )}
+            <p className="text-xs text-slate-400 mt-1.5">{card.sub}</p>
           </div>
         ))}
       </div>
 
-      {/* Alert row */}
-      {(stats.lowStockCount > 0 || stats.outOfStockCount > 0) && !loading && (
-        <div className="grid grid-cols-2 gap-4">
-          {stats.lowStockCount > 0 && (
-            <div className="flex items-center gap-3 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl">
-              <AlertTriangle size={16} className="text-amber-600 shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-amber-800">
-                  {stats.lowStockCount} sản phẩm sắp hết hàng
-                </p>
-                <p className="text-xs text-amber-600">
-                  Dưới mức tồn kho tối thiểu
-                </p>
-              </div>
-            </div>
-          )}
-          {stats.outOfStockCount > 0 && (
-            <div className="flex items-center gap-3 px-4 py-3 bg-red-50 border border-red-200 rounded-xl">
-              <AlertTriangle size={16} className="text-red-600 shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-red-800">
-                  {stats.outOfStockCount} sản phẩm thiếu hàng
-                </p>
-                <p className="text-xs text-red-600">Cần nhập bổ sung ngay</p>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Tables row */}
-      <div className="grid grid-cols-2 gap-4">
-        {/* Recent imports */}
-        <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
+      {/* Phiếu nhập & xuất gần đây */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <TrendingDown size={15} className="text-blue-500" />
-              <span className="text-sm font-semibold text-gray-700">
+              <ArrowDownToLine size={16} className="text-blue-600" />
+              <span className="text-sm font-semibold text-slate-800">
                 Phiếu nhập gần đây
               </span>
             </div>
+            <span className="text-xs text-slate-400">
+              {stats.totalImports} phiếu
+            </span>
           </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50">
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Code
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Kho
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Ngày
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Trạng thái
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="text-center py-6 text-xs text-gray-400"
-                  >
-                    Đang tải...
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50/70 border-b border-slate-100">
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Mã phiếu
+                  </th>
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Kho nhập
+                  </th>
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Ngày lập
+                  </th>
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Trạng thái
+                  </th>
                 </tr>
-              ) : recentImports.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="text-center py-6 text-xs text-gray-400"
-                  >
-                    Chưa có dữ liệu
-                  </td>
-                </tr>
-              ) : (
-                recentImports.map((imp: any) => (
-                  <tr key={imp.code} className="hover:bg-gray-50">
-                    <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
-                      #{imp.code}
-                    </td>
-                    <td className="px-4 py-2.5 text-gray-700 text-xs">
-                      {imp.warehouseName || imp.warehouse?.name || "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-gray-400 text-xs">
-                      {formatDate(imp.createdAt)}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded-full font-medium">
-                        {imp.statusDisplay || "--"}
-                      </span>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="text-center py-8 text-xs text-slate-400"
+                    >
+                      Đang tải dữ liệu...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : recentImports.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="text-center py-8 text-xs text-slate-400"
+                    >
+                      Chưa có phiếu nhập nào
+                    </td>
+                  </tr>
+                ) : (
+                  recentImports.map((imp: any, idx: number) => {
+                    const st = formatReceiptStatus(imp);
+                    return (
+                      <tr
+                        key={imp.code || idx}
+                        className="hover:bg-slate-50/60"
+                      >
+                        <td className="px-5 py-3 font-mono text-xs text-slate-600">
+                          {imp.code || `#${imp.id}`}
+                        </td>
+                        <td className="px-5 py-3 text-slate-700 text-xs">
+                          {imp.warehouseName || imp.warehouse?.name || "—"}
+                        </td>
+                        <td className="px-5 py-3 text-slate-400 text-xs">
+                          {formatDate(imp.createdAt)}
+                        </td>
+                        <td className="px-5 py-3">
+                          <span
+                            className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${st.cls}`}
+                          >
+                            {st.label}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        {/* Recent exports */}
-        <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-4 border-b border-gray-50">
+        <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
             <div className="flex items-center gap-2">
-              <TrendingUp size={15} className="text-amber-500" />
-              <span className="text-sm font-semibold text-gray-700">
+              <ArrowUpFromLine size={16} className="text-amber-600" />
+              <span className="text-sm font-semibold text-slate-800">
                 Phiếu xuất gần đây
               </span>
             </div>
+            <span className="text-xs text-slate-400">
+              {stats.totalExports} phiếu
+            </span>
           </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50">
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Code
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Kho
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Ngày
-                </th>
-                <th className="text-left text-xs font-semibold text-gray-400 px-4 py-2">
-                  Trạng thái
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="text-center py-6 text-xs text-gray-400"
-                  >
-                    Đang tải...
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50/70 border-b border-slate-100">
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Mã phiếu
+                  </th>
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Kho xuất
+                  </th>
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Ngày lập
+                  </th>
+                  <th className="text-left text-xs font-semibold text-slate-400 px-5 py-2.5">
+                    Trạng thái
+                  </th>
                 </tr>
-              ) : recentExports.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={4}
-                    className="text-center py-6 text-xs text-gray-400"
-                  >
-                    Chưa có dữ liệu
-                  </td>
-                </tr>
-              ) : (
-                recentExports.map((exp: any) => (
-                  <tr key={exp.code} className="hover:bg-gray-50">
-                    <td className="px-4 py-2.5 font-mono text-xs text-gray-500">
-                      #{exp.code}
-                    </td>
-                    <td className="px-4 py-2.5 text-gray-700 text-xs">
-                      {exp.warehouseName || exp.warehouse?.name || "—"}
-                    </td>
-                    <td className="px-4 py-2.5 text-gray-400 text-xs">
-                      {formatDate(exp.createdAt)}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <span className="text-xs bg-amber-50 text-amber-700 px-2 py-0.5 rounded-full font-medium">
-                        {exp.statusDisplay || "--"}
-                      </span>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="text-center py-8 text-xs text-slate-400"
+                    >
+                      Đang tải dữ liệu...
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+                ) : recentExports.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="text-center py-8 text-xs text-slate-400"
+                    >
+                      Chưa có phiếu xuất nào
+                    </td>
+                  </tr>
+                ) : (
+                  recentExports.map((exp: any, idx: number) => {
+                    const st = formatReceiptStatus(exp);
+                    return (
+                      <tr
+                        key={exp.code || idx}
+                        className="hover:bg-slate-50/60"
+                      >
+                        <td className="px-5 py-3 font-mono text-xs text-slate-600">
+                          {exp.code || `#${exp.id}`}
+                        </td>
+                        <td className="px-5 py-3 text-slate-700 text-xs">
+                          {exp.warehouseName || exp.warehouse?.name || "—"}
+                        </td>
+                        <td className="px-5 py-3 text-slate-400 text-xs">
+                          {formatDate(exp.createdAt)}
+                        </td>
+                        <td className="px-5 py-3">
+                          <span
+                            className={`text-xs px-2.5 py-0.5 rounded-full font-medium ${st.cls}`}
+                          >
+                            {st.label}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
 
-      {/* ==================== LOW STOCK + OUT OF STOCK SECTION ==================== */}
-      {(lowStockItems.length > 0 || outOfStockItems.length > 0) && (
-        <div className="bg-white rounded-xl border border-gray-100 overflow-hidden">
-          <div className="flex items-center gap-2 px-5 py-4 border-b border-gray-50">
-            <AlertTriangle size={15} className="text-amber-500" />
-            <span className="text-sm font-semibold text-gray-700">
-              Sản phẩm cần nhập thêm
+      {/* Sản phẩm cần nhập bổ sung */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+          <div className="flex items-center gap-2">
+            <AlertTriangle size={16} className="text-amber-500" />
+            <span className="text-sm font-semibold text-slate-800">
+              Sản phẩm cần nhập bổ sung
             </span>
           </div>
-
-          <div className="p-4">
-            {/* Low Stock */}
-            {lowStockItems.length > 0 && (
-              <div className="mb-6">
-                <p className="text-xs uppercase font-medium text-amber-600 mb-3">
-                  Sắp hết hàng
-                </p>
-                <div className="grid grid-cols-3 gap-3">
-                  {lowStockItems.map((inv: any, idx: number) => {
-                    const qty = inv.quantity ?? inv.stock ?? 0;
-                    const min = inv.minQuantity ?? inv.minStock ?? 0;
-                    const pct = min > 0 ? Math.min((qty / min) * 100, 100) : 0;
-                    const name = inv.productName || inv.product?.name || "—";
-                    const warehouse =
-                      inv.warehouseName || inv.warehouse?.name || "—";
-                    return (
-                      <div
-                        key={idx}
-                        className="border border-gray-100 rounded-lg p-3"
-                      >
-                        <p className="text-xs font-medium text-gray-700 truncate">
-                          {name}
-                        </p>
-                        <p className="text-xs text-gray-400 mb-2">
-                          {warehouse}
-                        </p>
-                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden mb-1">
-                          <div
-                            className={`h-full rounded-full bg-amber-400`}
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <div className="flex justify-between text-xs">
-                          <span className="text-amber-600 font-medium">
-                            {qty.toLocaleString()}
-                          </span>
-                          <span className="text-gray-400">
-                            min: {min.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* Out of Stock */}
-            {outOfStockItems.length > 0 && (
-              <div>
-                <p className="text-xs uppercase font-medium text-red-600 mb-3">
-                  Hết hàng
-                </p>
-                <div className="grid grid-cols-3 gap-3">
-                  {outOfStockItems.map((inv: any, idx: number) => {
-                    const qty = inv.quantity ?? inv.stock ?? 0;
-                    const min = inv.minQuantity ?? inv.minStock ?? 0;
-                    const name = inv.productName || inv.product?.name || "—";
-                    const warehouse =
-                      inv.warehouseName || inv.warehouse?.name || "—";
-                    return (
-                      <div
-                        key={idx}
-                        className="border border-gray-100 rounded-lg p-3"
-                      >
-                        <p className="text-xs font-medium text-gray-700 truncate">
-                          {name}
-                        </p>
-                        <p className="text-xs text-gray-400 mb-2">
-                          {warehouse}
-                        </p>
-                        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden mb-1">
-                          <div
-                            className="h-full rounded-full bg-red-400"
-                            style={{ width: "100%" }}
-                          />
-                        </div>
-                        <div className="flex justify-between text-xs">
-                          <span className="text-red-600 font-medium">
-                            {qty.toLocaleString()}
-                          </span>
-                          <span className="text-gray-400">
-                            min: {min.toLocaleString()}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+          {(stats.lowStockCount > 0 || stats.outOfStockCount > 0) && (
+            <div className="flex items-center gap-2 text-xs">
+              {stats.outOfStockCount > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-red-50 text-red-600 font-medium">
+                  {stats.outOfStockCount} thiếu nghiêm trọng
+                </span>
+              )}
+              {stats.lowStockCount > 0 && (
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 font-medium">
+                  {stats.lowStockCount} sắp hết
+                </span>
+              )}
+            </div>
+          )}
         </div>
-      )}
+
+        {loading ? (
+          <div className="p-8 text-center text-xs text-slate-400">
+            Đang tải dữ liệu...
+          </div>
+        ) : alertItems.length === 0 ? (
+          <div className="p-10 text-center text-slate-400">
+            <CheckCircle2 size={24} className="mx-auto mb-2 text-emerald-500" />
+            <p className="text-sm font-medium text-slate-600">
+              Tồn kho đang ở mức ổn định
+            </p>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Tất cả mặt hàng đều đạt ngưỡng tồn tối thiểu.
+            </p>
+          </div>
+        ) : (
+          <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {alertItems.map((inv: any, idx: number) => {
+              const qty = inv.quantity ?? inv.stock ?? 0;
+              const min = inv.minQuantity ?? inv.minStock ?? 0;
+              const pct = min > 0 ? Math.min((qty / min) * 100, 100) : 0;
+              const name = inv.productName || inv.product?.name || "—";
+              const warehouse = inv.warehouseName || inv.warehouse?.name || "—";
+              const isOut = inv._level === "out";
+              return (
+                <div
+                  key={idx}
+                  className="border border-slate-200/80 rounded-xl p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2 mb-1">
+                    <p className="text-sm font-medium text-slate-800 truncate">
+                      {name}
+                    </p>
+                    <span
+                      className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
+                        isOut
+                          ? "bg-red-50 text-red-600"
+                          : "bg-amber-50 text-amber-700"
+                      }`}
+                    >
+                      {qty <= 0 ? "Hết hàng" : isOut ? "Thiếu nặng" : "Sắp hết"}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-400 mb-2.5">{warehouse}</p>
+                  <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden mb-2">
+                    <div
+                      className={`h-full rounded-full ${
+                        isOut ? "bg-red-500" : "bg-amber-500"
+                      }`}
+                      style={{ width: `${qty <= 0 ? 0 : pct}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-xs">
+                    <span
+                      className={`font-semibold ${
+                        isOut ? "text-red-600" : "text-amber-600"
+                      }`}
+                    >
+                      Hiện có: {qty.toLocaleString("vi-VN")}
+                    </span>
+                    <span className="text-slate-400">
+                      Tối thiểu: {min.toLocaleString("vi-VN")}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,13 @@
 import { useState, useEffect } from "react";
-import { Search, RefreshCw, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Search,
+  RefreshCw,
+  ChevronLeft,
+  ChevronRight,
+  Inbox,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
 import { inventoryApi } from "../../api/InventoryApi";
 import { warehouseApi } from "../../api/WarehouseApi";
 import { productApi } from "../../api/ProductApi";
@@ -17,18 +25,18 @@ const statusConfig: Record<
   { label: string; rowClass: string; badgeClass: string }
 > = {
   sufficient: {
-    label: "Đủ hàng",
+    label: "Ổn định",
     rowClass: "",
-    badgeClass: "bg-green-50 text-green-700",
+    badgeClass: "bg-emerald-50 text-emerald-700",
   },
   low: {
     label: "Sắp hết",
-    rowClass: "bg-amber-50/40",
+    rowClass: "bg-amber-50/20",
     badgeClass: "bg-amber-50 text-amber-700",
   },
   out: {
-    label: "Thiếu hàng",
-    rowClass: "bg-red-50/40",
+    label: "Thiếu nghiêm trọng",
+    rowClass: "bg-red-50/25",
     badgeClass: "bg-red-50 text-red-600",
   },
 };
@@ -43,9 +51,8 @@ export default function InventoryTracking() {
   const [selectedWarehouse, setSelectedWarehouse] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
 
-  // Phân trang
   const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 5;
+  const PAGE_SIZE = 8;
 
   const fetchData = async () => {
     setLoading(true);
@@ -62,7 +69,6 @@ export default function InventoryTracking() {
       const allWarehouses = wRes.data || wRes || [];
       const allProducts = pRes.data || pRes || [];
 
-      // Tạo Map để tra cứu nhanh
       const warehouseMap = new Map(
         allWarehouses.map((w: any) => [String(w.id), w.isActive]),
       );
@@ -77,13 +83,10 @@ export default function InventoryTracking() {
         ]),
       );
 
-      // ==================== LOGIC LỌC MỚI ====================
       const activeInventories = allInventories.filter((inv: any) => {
         const invActive = inv.isActive === true;
-
         const warehouseId = String(inv.warehouseId || inv.warehouse?.id || "");
         const productId = String(inv.productId || inv.product?.id || "");
-
         const warehouseActive = warehouseMap.get(warehouseId) === true;
 
         const productInfo = productMap.get(productId) as
@@ -91,16 +94,13 @@ export default function InventoryTracking() {
           | undefined;
         const productActive = productInfo?.isActive === true;
         const hasSupplier = productInfo?.hasSupplier === true;
-
         const quantity = inv.quantity ?? inv.stock ?? 0;
-
         const supplierCondition = hasSupplier ? true : quantity >= 0;
 
         return (
           invActive && warehouseActive && productActive && supplierCondition
         );
       });
-      // ======================================================
 
       const activeWarehouses = allWarehouses.filter(
         (w: any) => w.isActive === true || w.isActive === "true",
@@ -109,7 +109,7 @@ export default function InventoryTracking() {
       setInventories(activeInventories);
       setWarehouses(activeWarehouses);
     } catch (err: any) {
-      setError("❌ " + (err.response?.data || "Lỗi tải dữ liệu tồn kho"));
+      setError(err.response?.data || "Không thể tải dữ liệu tồn kho.");
     } finally {
       setLoading(false);
     }
@@ -119,19 +119,16 @@ export default function InventoryTracking() {
     fetchData();
   }, []);
 
-  // Mặc định hiển thị kho đầu tiên (khi dữ liệu kho đã load)
   useEffect(() => {
     if (warehouses.length > 0 && selectedWarehouse === "all") {
       setSelectedWarehouse(String(warehouses[0].id));
     }
   }, [warehouses]);
 
-  // Reset trang về 1 khi thay đổi bộ lọc
   useEffect(() => {
     setCurrentPage(1);
   }, [search, selectedWarehouse, statusFilter]);
 
-  // Lọc dữ liệu theo search, kho và trạng thái
   const filtered = inventories.filter((inv: any) => {
     const productName = (
       inv.productName ||
@@ -152,14 +149,12 @@ export default function InventoryTracking() {
     return matchSearch && matchWarehouse && matchStatus;
   });
 
-  // Phân trang
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginatedInventories = filtered.slice(
     (currentPage - 1) * PAGE_SIZE,
     currentPage * PAGE_SIZE,
   );
 
-  // Tạo danh sách số trang thông minh (có ellipsis)
   const getPageNumbers = (): (number | string)[] => {
     if (totalPages <= 7) {
       return Array.from({ length: totalPages }, (_, i) => i + 1);
@@ -167,11 +162,8 @@ export default function InventoryTracking() {
 
     const pages: (number | string)[] = [];
     const delta = 2;
-
     pages.push(1);
-
     if (currentPage - delta > 2) pages.push("...");
-
     for (
       let i = Math.max(2, currentPage - delta);
       i <= Math.min(totalPages - 1, currentPage + delta);
@@ -179,15 +171,11 @@ export default function InventoryTracking() {
     ) {
       pages.push(i);
     }
-
     if (currentPage + delta < totalPages - 1) pages.push("...");
-
     if (totalPages > 1) pages.push(totalPages);
-
     return pages;
   };
 
-  // Đếm số lượng theo trạng thái
   const countByStatus = (s: StockStatus) =>
     inventories.filter((inv: any) => {
       const q = inv.quantity ?? inv.stock ?? 0;
@@ -197,72 +185,70 @@ export default function InventoryTracking() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800">
-            Theo dõi tồn kho
-          </h2>
-          <p className="text-sm text-gray-400">
-            Xem tồn kho theo từng kho hàng
-          </p>
-        </div>
-        <button
-          onClick={fetchData}
-          disabled={loading}
-          className="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors disabled:opacity-50"
-        >
-          <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-          Làm mới
-        </button>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-3 gap-3">
-        {(["sufficient", "low", "out"] as StockStatus[]).map((s) => {
-          const cfg = statusConfig[s];
-          return (
-            <div
-              key={s}
-              className="bg-white rounded-xl border border-gray-200 p-4"
-            >
-              <p className="text-xs text-gray-400 mb-1">{cfg.label}</p>
-              <p
-                className={`text-2xl font-semibold ${
-                  s === "out"
-                    ? "text-red-600"
-                    : s === "low"
-                      ? "text-amber-600"
-                      : "text-green-700"
-                }`}
-              >
-                {countByStatus(s)}
-              </p>
-              <p className="text-xs text-gray-400 mt-0.5">sản phẩm</p>
+      {/* 3 Thẻ tóm tắt */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-medium text-slate-500">Ổn định</p>
+            <div className="w-8 h-8 bg-emerald-50 rounded-lg flex items-center justify-center">
+              <CheckCircle2 size={16} className="text-emerald-600" />
             </div>
-          );
-        })}
+          </div>
+          <p className="text-2xl font-bold text-slate-900">
+            {countByStatus("sufficient")}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">Mặt hàng đủ tồn</p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-medium text-slate-500">Sắp hết</p>
+            <div className="w-8 h-8 bg-amber-50 rounded-lg flex items-center justify-center">
+              <AlertTriangle size={16} className="text-amber-600" />
+            </div>
+          </div>
+          <p className="text-2xl font-bold text-amber-600">
+            {countByStatus("low")}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">Dưới mức tối thiểu</p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs font-medium text-slate-500">
+              Thiếu nghiêm trọng
+            </p>
+            <div className="w-8 h-8 bg-red-50 rounded-lg flex items-center justify-center">
+              <AlertTriangle size={16} className="text-red-600" />
+            </div>
+          </div>
+          <p className="text-2xl font-bold text-red-600">
+            {countByStatus("out")}
+          </p>
+          <p className="text-xs text-slate-400 mt-1">Cần nhập bổ sung ngay</p>
+        </div>
       </div>
 
-      {/* Filters */}
-      <div className="flex gap-3 flex-wrap">
-        <div className="relative flex-1 min-w-48">
+      {/* Bộ lọc */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-52 max-w-sm">
           <Search
-            size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+            size={15}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
           />
           <input
             type="text"
-            placeholder="Tìm sản phẩm..."
+            placeholder="Tìm theo tên sản phẩm..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
+            className="w-full pl-9 pr-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
           />
         </div>
 
         <select
           value={selectedWarehouse}
           onChange={(e) => setSelectedWarehouse(e.target.value)}
-          className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          className="px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
         >
           <option value="all">Tất cả kho</option>
           {warehouses.map((w: any) => (
@@ -275,61 +261,68 @@ export default function InventoryTracking() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          className="px-3.5 py-2 text-sm bg-white border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
         >
           <option value="all">Tất cả trạng thái</option>
-          <option value="sufficient">Đủ hàng</option>
+          <option value="sufficient">Ổn định</option>
           <option value="low">Sắp hết</option>
-          <option value="out">Thiếu hàng</option>
+          <option value="out">Thiếu nghiêm trọng</option>
         </select>
+
+        <button
+          onClick={fetchData}
+          disabled={loading}
+          className="ml-auto flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-colors disabled:opacity-50"
+        >
+          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+          Làm mới
+        </button>
       </div>
 
       {error && (
-        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
+        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-600 text-sm">
           {error}
         </div>
       )}
 
-      {/* Table */}
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      {/* Bảng dữ liệu */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-100 bg-gray-50">
-                <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3">
+              <tr className="border-b border-slate-100 bg-slate-50/80">
+                <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
                   Sản phẩm
                 </th>
-                <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3">
-                  Kho
+                <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
+                  Kho hàng
                 </th>
-                <th className="text-right text-xs font-semibold text-gray-500 px-4 py-3">
-                  Tồn kho
+                <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
+                  Tồn hiện tại
                 </th>
-                <th className="text-right text-xs font-semibold text-gray-500 px-4 py-3">
-                  Tối thiểu
+                <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
+                  Mức tối thiểu
                 </th>
-                <th className="text-left text-xs font-semibold text-gray-500 px-4 py-3">
+                <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3.5">
                   Trạng thái
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
                   <td
                     colSpan={5}
-                    className="text-center py-10 text-sm text-gray-400"
+                    className="text-center py-14 text-sm text-slate-400"
                   >
-                    Đang tải...
+                    Đang tải dữ liệu...
                   </td>
                 </tr>
               ) : paginatedInventories.length === 0 ? (
                 <tr>
-                  <td
-                    colSpan={5}
-                    className="text-center py-10 text-sm text-gray-400"
-                  >
-                    Không tìm thấy sản phẩm nào
+                  <td colSpan={5} className="text-center py-14 text-slate-400">
+                    <Inbox size={26} className="mx-auto mb-2 text-slate-300" />
+                    <p className="text-sm">Không tìm thấy mặt hàng nào</p>
                   </td>
                 </tr>
               ) : (
@@ -346,29 +339,29 @@ export default function InventoryTracking() {
                   return (
                     <tr
                       key={idx}
-                      className={`hover:bg-gray-50 transition-colors ${cfg.rowClass}`}
+                      className={`hover:bg-slate-50/70 transition-colors ${cfg.rowClass}`}
                     >
-                      <td className="px-4 py-3 font-medium text-gray-800">
+                      <td className="px-5 py-3.5 font-medium text-slate-900">
                         {productName}
                       </td>
-                      <td className="px-4 py-3 text-gray-500">
+                      <td className="px-5 py-3.5 text-slate-500">
                         {warehouseName}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-semibold ${
+                        className={`px-5 py-3.5 text-right font-semibold ${
                           status === "out"
                             ? "text-red-600"
                             : status === "low"
                               ? "text-amber-600"
-                              : "text-gray-800"
+                              : "text-slate-800"
                         }`}
                       >
-                        {quantity.toLocaleString()}
+                        {quantity.toLocaleString("vi-VN")}
                       </td>
-                      <td className="px-4 py-3 text-right text-gray-400">
-                        {minQuantity.toLocaleString()}
+                      <td className="px-5 py-3.5 text-right text-slate-400">
+                        {minQuantity.toLocaleString("vi-VN")}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5">
                         <span
                           className={`text-xs font-medium px-2.5 py-1 rounded-full ${cfg.badgeClass}`}
                         >
@@ -383,31 +376,31 @@ export default function InventoryTracking() {
           </table>
         </div>
 
-        {/* ==================== PHÂN TRANG THÔNG MINH ==================== */}
+        {/* Phân trang */}
         {!loading && filtered.length > 0 && (
-          <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between text-sm">
-            <div className="text-gray-500">
+          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-slate-500">
               Hiển thị{" "}
-              <span className="font-medium">
-                {(currentPage - 1) * PAGE_SIZE + 1} -{" "}
+              <span className="font-semibold text-slate-700">
+                {(currentPage - 1) * PAGE_SIZE + 1}–
                 {Math.min(currentPage * PAGE_SIZE, filtered.length)}
               </span>{" "}
-              của <span className="font-medium">{filtered.length}</span> sản
-              phẩm
+              trên tổng{" "}
+              <span className="font-semibold text-slate-700">
+                {filtered.length}
+              </span>{" "}
+              mặt hàng
             </div>
 
             <div className="flex items-center gap-1">
-              {/* Previous */}
               <button
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-slate-600"
               >
-                <ChevronLeft size={16} />
-                Trước
+                <ChevronLeft size={14} /> Trước
               </button>
 
-              {/* Số trang + ellipsis */}
               {getPageNumbers().map((page, idx) => (
                 <button
                   key={idx}
@@ -415,28 +408,26 @@ export default function InventoryTracking() {
                     typeof page === "number" && setCurrentPage(page)
                   }
                   disabled={page === "..."}
-                  className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium transition-colors ${
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg font-medium transition-colors ${
                     page === currentPage
                       ? "bg-indigo-600 text-white"
                       : page === "..."
-                        ? "cursor-default text-gray-400"
-                        : "border border-gray-200 hover:bg-gray-50 text-gray-700"
+                        ? "cursor-default text-slate-400"
+                        : "bg-white border border-slate-200 hover:bg-slate-50 text-slate-600"
                   }`}
                 >
                   {page}
                 </button>
               ))}
 
-              {/* Next */}
               <button
                 onClick={() =>
                   setCurrentPage((p) => Math.min(totalPages, p + 1))
                 }
                 disabled={currentPage === totalPages}
-                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-slate-600"
               >
-                Sau
-                <ChevronRight size={16} />
+                Sau <ChevronRight size={14} />
               </button>
             </div>
           </div>

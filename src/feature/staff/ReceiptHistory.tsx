@@ -10,6 +10,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Inbox,
+  Package,
 } from "lucide-react";
 import { importApi } from "../../api/ImportApi";
 import { exportApi } from "../../api/ExportApi";
@@ -41,12 +43,10 @@ export default function ReceiptHistory() {
   const [filterStatus, setFilterStatus] = useState("");
   const [filterWarehouse, setFilterWarehouse] = useState("");
 
-  // Phân trang
   const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 5;
+  const PAGE_SIZE = 8;
 
   const [selectedReceipt, setSelectedReceipt] = useState<Receipt | null>(null);
-
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [showFailedModal, setShowFailedModal] = useState(false);
 
@@ -101,7 +101,7 @@ export default function ReceiptHistory() {
       setReceipts(allReceipts);
       setCurrentPage(1);
     } catch {
-      setError("❌ Không thể lấy dữ liệu.");
+      setError("Không thể tải lịch sử phiếu. Vui lòng thử lại.");
     } finally {
       setLoading(false);
     }
@@ -119,36 +119,36 @@ export default function ReceiptHistory() {
 
   const STATUS_MAP: Record<string, { text: string; color: string }> = {
     pending: {
-      text: "Đang đợi",
-      color: "bg-gray-100 text-gray-700 border-gray-300",
+      text: "Chờ duyệt",
+      color: "bg-slate-100 text-slate-600",
     },
     approved: {
-      text: "Chấp nhận",
-      color: "bg-yellow-100 text-yellow-700 border-yellow-300",
+      text: "Đã duyệt",
+      color: "bg-blue-50 text-blue-700",
     },
     completed: {
       text: "Hoàn thành",
-      color: "bg-green-100 text-green-700 border-green-300",
+      color: "bg-emerald-50 text-emerald-700",
     },
     failed: {
-      text: "Thất bại",
-      color: "bg-red-100 text-red-700 border-red-300",
+      text: "Giao thất bại",
+      color: "bg-orange-50 text-orange-700",
     },
     rejected: {
       text: "Từ chối",
-      color: "bg-red-100 text-red-700 border-red-300",
+      color: "bg-red-50 text-red-600",
     },
   };
 
   const getStatusInfo = (status: string) =>
     STATUS_MAP[normalize(status)] ?? {
-      text: status || "Không xác định",
-      color: "bg-gray-100 text-gray-600",
+      text: status || "Chờ duyệt",
+      color: "bg-slate-100 text-slate-600",
     };
 
   const formatDate = (d: string) =>
     !d || d === "—"
-      ? "--"
+      ? "—"
       : new Date(d).toLocaleString("vi-VN", {
           day: "2-digit",
           month: "2-digit",
@@ -183,7 +183,7 @@ export default function ReceiptHistory() {
   };
 
   const uniqueWarehouses = [
-    ...new Set(receipts.map((r) => r.warehouse).filter(Boolean)),
+    ...new Set(receipts.map((r) => r.warehouse).filter((w) => w && w !== "—")),
   ];
 
   const isApproved = selectedReceipt
@@ -202,61 +202,58 @@ export default function ReceiptHistory() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800">
-            Lịch sử lập phiếu
-          </h2>
-          <p className="text-sm text-gray-400">
-            Tra cứu phiếu nhập xuất theo kho và thời gian
-          </p>
+      {error && (
+        <div className="px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-600">
+          {error}
         </div>
-        <button
-          onClick={fetchData}
-          className="flex items-center gap-2 px-3 py-1.5 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors"
-        >
-          <RefreshCw size={13} className={loading ? "animate-spin" : ""} /> Làm
-          mới
-        </button>
-      </div>
+      )}
 
-      {error && <p className="text-sm text-red-500">{error}</p>}
+      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+        {/* Tabs + Refresh */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-3 border-b border-slate-100">
+          <div className="flex gap-1">
+            {(["all", "import", "export"] as TabFilter[]).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
+                  tab === t
+                    ? "border-indigo-600 text-indigo-700"
+                    : "border-transparent text-slate-500 hover:text-slate-800"
+                }`}
+              >
+                {t === "all"
+                  ? "Tất cả phiếu"
+                  : t === "import"
+                    ? "Phiếu nhập kho"
+                    : "Phiếu xuất kho"}
+              </button>
+            ))}
+          </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
-        {/* Tabs */}
-        <div className="flex border-b border-gray-100">
-          {(["all", "import", "export"] as TabFilter[]).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={`px-6 py-3 text-sm font-medium border-b-2 -mb-px transition-all ${
-                tab === t
-                  ? "border-indigo-500 text-indigo-600"
-                  : "border-transparent text-gray-500 hover:text-gray-700"
-              }`}
-            >
-              {t === "all"
-                ? "Tất cả"
-                : t === "import"
-                  ? "Phiếu nhập"
-                  : "Phiếu xuất"}
-            </button>
-          ))}
+          <button
+            onClick={fetchData}
+            disabled={loading}
+            className="mb-2 flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            Làm mới
+          </button>
         </div>
 
-        {/* Filter Bar */}
-        <div className="p-4 border-b border-gray-50 grid grid-cols-1 md:grid-cols-5 gap-3 bg-gray-50/30">
+        {/* Bộ lọc */}
+        <div className="p-4 border-b border-slate-100 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 bg-slate-50/40">
           <div className="relative">
             <Warehouse
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <select
               value={filterWarehouse}
               onChange={(e) => setFilterWarehouse(e.target.value)}
-              className="w-full pl-9 pr-3 py-2 text-sm border border-gray-200 rounded-lg outline-none bg-white focus:ring-2 focus:ring-indigo-300 appearance-none"
+              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-xl outline-none bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
             >
-              <option value="">Tất cả nhà kho</option>
+              <option value="">Tất cả kho</option>
               {uniqueWarehouses.map((w) => (
                 <option key={w} value={w}>
                   {w}
@@ -268,34 +265,34 @@ export default function ReceiptHistory() {
           <div className="relative">
             <Calendar
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
             />
             <input
               type="date"
               value={filterDate}
               onChange={(e) => setFilterDate(e.target.value)}
-              className="w-full pl-9 py-2 px-3 text-sm border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-300"
+              className="w-full pl-9 py-2 px-3 text-sm bg-white border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
             />
           </div>
 
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="w-full py-2 px-3 text-sm border border-gray-200 rounded-lg outline-none focus:ring-2 focus:ring-indigo-300"
+            className="w-full py-2 px-3 text-sm bg-white border border-slate-200 rounded-xl outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10"
           >
             <option value="">Tất cả trạng thái</option>
-            <option value="Pending">Đang đợi</option>
-            <option value="Approved">Chấp nhận</option>
+            <option value="Pending">Chờ duyệt</option>
+            <option value="Approved">Đã duyệt</option>
             <option value="Completed">Hoàn thành</option>
-            <option value="Failed">Thất bại</option>
+            <option value="Failed">Giao thất bại</option>
             <option value="Rejected">Từ chối</option>
           </select>
 
           <button
             onClick={fetchData}
-            className="flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 text-sm font-medium shadow-sm transition-all active:scale-95"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 text-sm font-medium transition-colors"
           >
-            <Filter size={14} /> Lọc dữ liệu
+            <Filter size={14} /> Áp dụng lọc
           </button>
 
           <button
@@ -304,69 +301,87 @@ export default function ReceiptHistory() {
               setFilterStatus("");
               setFilterWarehouse("");
             }}
-            className="px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-100 text-gray-600"
+            className="px-4 py-2 text-sm font-medium bg-white border border-slate-200 rounded-xl hover:bg-slate-50 text-slate-600 transition-colors"
           >
-            Xóa lọc
+            Xóa bộ lọc
           </button>
         </div>
 
-        {/* Table */}
+        {/* Bảng dữ liệu */}
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-100 bg-gray-50/50 text-gray-500 text-left">
-                <th className="px-4 py-3 font-semibold">Mã phiếu</th>
-                <th className="px-4 py-3 font-semibold">Loại</th>
-                <th className="px-4 py-3 font-semibold">Ngày lập</th>
-                <th className="px-4 py-3 font-semibold">Kho</th>
-                <th className="px-4 py-3 font-semibold">Trạng thái</th>
-                <th className="px-4 py-3 w-10" />
+              <tr className="border-b border-slate-100 bg-slate-50/80 text-slate-500 text-left">
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider">
+                  Mã phiếu
+                </th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider">
+                  Loại phiếu
+                </th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider">
+                  Ngày lập
+                </th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider">
+                  Kho hàng
+                </th>
+                <th className="px-5 py-3.5 text-xs font-semibold uppercase tracking-wider">
+                  Trạng thái
+                </th>
+                <th className="px-5 py-3.5 text-center text-xs font-semibold uppercase tracking-wider w-20">
+                  Xem
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-10 text-gray-400">
-                    Đang tải dữ liệu...
+                  <td colSpan={6} className="text-center py-14 text-slate-400">
+                    Đang tải lịch sử phiếu...
                   </td>
                 </tr>
               ) : receipts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-10 text-gray-400">
-                    Không tìm thấy phiếu nào
+                  <td colSpan={6} className="text-center py-14 text-slate-400">
+                    <Inbox size={26} className="mx-auto mb-2 text-slate-300" />
+                    <p className="text-sm">Không tìm thấy phiếu nào</p>
                   </td>
                 </tr>
               ) : (
                 paginatedReceipts.map((r, idx) => (
                   <tr
                     key={`${r.type}-${r.id}-${idx}`}
-                    className="hover:bg-indigo-50/30 transition-colors"
+                    className="hover:bg-slate-50/70 transition-colors"
                   >
-                    <td className="px-4 py-3 font-mono font-medium text-gray-700">
+                    <td className="px-5 py-3.5 font-mono text-xs font-medium text-slate-700">
                       {r.code}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <span
-                        className={`text-[10px] uppercase font-bold px-2 py-0.5 rounded-md ${r.type === "import" ? "bg-blue-100 text-blue-700" : "bg-orange-100 text-orange-700"}`}
+                        className={`text-xs font-medium px-2.5 py-0.5 rounded-full ${
+                          r.type === "import"
+                            ? "bg-blue-50 text-blue-700"
+                            : "bg-amber-50 text-amber-700"
+                        }`}
                       >
-                        {r.type === "import" ? "Nhập" : "Xuất"}
+                        {r.type === "import" ? "Nhập kho" : "Xuất kho"}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-gray-500">
+                    <td className="px-5 py-3.5 text-xs text-slate-500">
                       {formatDate(r.createAt)}
                     </td>
-                    <td className="px-4 py-3 text-gray-600">{r.warehouse}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5 text-slate-700">{r.warehouse}</td>
+                    <td className="px-5 py-3.5">
                       <span
-                        className={`text-xs font-medium px-2.5 py-1 rounded-full border ${getStatusInfo(r.status).color}`}
+                        className={`text-xs font-medium px-2.5 py-1 rounded-full ${getStatusInfo(r.status).color}`}
                       >
                         {getStatusInfo(r.status).text}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-5 py-3.5 text-center">
                       <button
                         onClick={() => setSelectedReceipt(r)}
-                        className="p-2 text-gray-400 hover:text-indigo-600 transition-all"
+                        className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
+                        title="Xem chi tiết phiếu"
                       >
                         <Eye size={16} />
                       </button>
@@ -380,23 +395,27 @@ export default function ReceiptHistory() {
 
         {/* Phân trang */}
         {!loading && receipts.length > 0 && (
-          <div className="px-6 py-4 border-t border-gray-100 bg-gray-50 flex items-center justify-between text-sm">
-            <div className="text-gray-500">
+          <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="text-slate-500">
               Hiển thị{" "}
-              <span className="font-medium">
-                {(currentPage - 1) * PAGE_SIZE + 1} -{" "}
+              <span className="font-semibold text-slate-700">
+                {(currentPage - 1) * PAGE_SIZE + 1}–
                 {Math.min(currentPage * PAGE_SIZE, receipts.length)}
               </span>{" "}
-              của <span className="font-medium">{receipts.length}</span> phiếu
+              trên tổng{" "}
+              <span className="font-semibold text-slate-700">
+                {receipts.length}
+              </span>{" "}
+              phiếu
             </div>
 
             <div className="flex items-center gap-1">
               <button
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-slate-600"
               >
-                <ChevronLeft size={16} /> Trước
+                <ChevronLeft size={14} /> Trước
               </button>
 
               {getPageNumbers().map((page, idx) => (
@@ -406,12 +425,12 @@ export default function ReceiptHistory() {
                     typeof page === "number" && setCurrentPage(page)
                   }
                   disabled={page === "..."}
-                  className={`w-9 h-9 flex items-center justify-center rounded-lg font-medium transition-colors ${
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg font-medium transition-colors ${
                     page === currentPage
                       ? "bg-indigo-600 text-white"
                       : page === "..."
-                        ? "cursor-default text-gray-400"
-                        : "border border-gray-200 hover:bg-gray-50 text-gray-700"
+                        ? "cursor-default text-slate-400"
+                        : "bg-white border border-slate-200 hover:bg-slate-50 text-slate-600"
                   }`}
                 >
                   {page}
@@ -423,187 +442,190 @@ export default function ReceiptHistory() {
                   setCurrentPage((p) => Math.min(totalPages, p + 1))
                 }
                 disabled={currentPage === totalPages}
-                className="px-3 py-2 border border-gray-200 rounded-lg hover:bg-white disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-gray-700"
+                className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 text-slate-600"
               >
-                Sau <ChevronRight size={16} />
+                Sau <ChevronRight size={14} />
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* DETAIL MODAL */}
+      {/* Modal chi tiết phiếu */}
       {selectedReceipt && !showSuccessModal && !showFailedModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4"
           onClick={() => setSelectedReceipt(null)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl overflow-hidden"
+            className="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-5 border-b bg-gray-50 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-gray-800">
-                Chi tiết phiếu{" "}
-                <span className="text-indigo-600">{selectedReceipt.code}</span>
-              </h3>
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">
+                  Chi tiết phiếu{" "}
+                  <span className="font-mono text-indigo-600">
+                    {selectedReceipt.code}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {selectedReceipt.type === "import"
+                    ? "Phiếu nhập kho"
+                    : "Phiếu xuất kho"}
+                </p>
+              </div>
               <button
                 onClick={() => setSelectedReceipt(null)}
-                className="text-gray-400 hover:text-gray-600 w-8 h-8 flex items-center justify-center rounded-xl hover:bg-gray-100"
+                className="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="px-6 pt-6 pb-4 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-              {[
-                ["Người lập", selectedReceipt.user],
-                ["Nhà kho", selectedReceipt.warehouse],
-                ["Ngày lập", formatDate(selectedReceipt.createAt)],
-              ].map(([label, val]) => (
-                <div key={label}>
-                  <p className="text-gray-400 text-[10px] uppercase font-bold mb-1">
-                    {label}
-                  </p>
-                  <p className="font-semibold">{val || "--"}</p>
+            <div className="p-6 overflow-y-auto space-y-5">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                {[
+                  ["Người lập", selectedReceipt.user],
+                  ["Kho hàng", selectedReceipt.warehouse],
+                  ["Ngày lập", formatDate(selectedReceipt.createAt)],
+                ].map(([label, val]) => (
+                  <div
+                    key={label}
+                    className="p-3 rounded-xl bg-slate-50/70 border border-slate-100"
+                  >
+                    <p className="text-slate-400 text-xs mb-1">{label}</p>
+                    <p className="font-medium text-slate-800">{val || "—"}</p>
+                  </div>
+                ))}
+                <div className="p-3 rounded-xl bg-slate-50/70 border border-slate-100">
+                  <p className="text-slate-400 text-xs mb-1">Trạng thái</p>
+                  <span
+                    className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${getStatusInfo(selectedReceipt.status).color}`}
+                  >
+                    {getStatusInfo(selectedReceipt.status).text}
+                  </span>
                 </div>
-              ))}
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                {[
+                  [
+                    "Người nhận",
+                    selectedReceipt.raw?.receiver ||
+                      selectedReceipt.raw?.receiverName,
+                  ],
+                  [
+                    "Ngày giao nhận",
+                    selectedReceipt.raw?.receivedDate
+                      ? formatDate(selectedReceipt.raw.receivedDate)
+                      : "—",
+                  ],
+                  [
+                    "Đơn vị giao hàng",
+                    selectedReceipt.raw?.carrier ||
+                      selectedReceipt.raw?.carrierName,
+                  ],
+                  [
+                    "Người duyệt",
+                    selectedReceipt.raw?.approver ||
+                      selectedReceipt.raw?.approverName,
+                  ],
+                ].map(([label, val]) => (
+                  <div
+                    key={label}
+                    className="p-3 rounded-xl border border-slate-100"
+                  >
+                    <p className="text-slate-400 text-xs mb-1">{label}</p>
+                    <p className="font-medium text-slate-700">{val || "—"}</p>
+                  </div>
+                ))}
+              </div>
+
               <div>
-                <p className="text-gray-400 text-[10px] uppercase font-bold mb-1">
-                  Trạng thái
-                </p>
-                <span
-                  className={`inline-block px-2 py-0.5 rounded-md text-xs font-bold border ${getStatusInfo(selectedReceipt.status).color}`}
-                >
-                  {getStatusInfo(selectedReceipt.status).text}
-                </span>
-              </div>
-            </div>
-
-            <div className="px-6 pb-6 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm border-b border-dashed border-gray-100">
-              {[
-                [
-                  "Người nhận",
-                  selectedReceipt.raw?.receiver ||
-                    selectedReceipt.raw?.receiverName,
-                ],
-                [
-                  "Ngày nhận",
-                  selectedReceipt.raw?.receivedDate
-                    ? formatDate(selectedReceipt.raw.receivedDate)
-                    : "--",
-                ],
-                [
-                  "Vận chuyển",
-                  selectedReceipt.raw?.carrier ||
-                    selectedReceipt.raw?.carrierName,
-                ],
-                [
-                  "Người duyệt",
-                  selectedReceipt.raw?.approver ||
-                    selectedReceipt.raw?.approverName,
-                ],
-              ].map(([label, val]) => (
-                <div key={label}>
-                  <p className="text-gray-400 text-[10px] uppercase font-bold mb-1">
-                    {label}
-                  </p>
-                  <p className="font-medium">{val || "--"}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="p-6">
-              <h4 className="text-sm font-bold text-gray-700 mb-4">
-                📦 Danh sách mặt hàng
-              </h4>
-              <div className="border rounded-xl overflow-hidden border-gray-100 max-h-60 overflow-y-auto">
-                <table className="w-full text-sm">
-                  <thead className="bg-gray-50 text-gray-500 sticky top-0">
-                    <tr className="text-left">
-                      <th className="px-4 py-3 font-semibold">Sản phẩm</th>
-                      <th className="px-4 py-3 font-semibold">SKU</th>
-                      <th className="px-4 py-3 text-right font-semibold">
-                        Số lượng
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-gray-50">
-                    {selectedReceipt.raw?.details?.length > 0 ? (
-                      selectedReceipt.raw.details.map(
-                        (item: any, idx: number) => (
-                          <tr key={idx} className="hover:bg-gray-50/50">
-                            <td className="px-4 py-3 text-gray-700">
-                              {item.productName || "--"}
-                            </td>
-                            <td className="px-4 py-3 font-mono text-xs text-gray-400">
-                              {item.productSKU || "--"}
-                            </td>
-                            <td className="px-4 py-3 text-right font-bold text-indigo-600">
-                              {Number(item.quantity || 0).toLocaleString(
-                                "vi-VN",
-                              )}
-                            </td>
-                          </tr>
-                        ),
-                      )
-                    ) : (
-                      <tr>
-                        <td
-                          colSpan={3}
-                          className="text-center py-6 text-gray-400 italic"
-                        >
-                          Không có dữ liệu chi tiết
-                        </td>
+                <h4 className="text-sm font-semibold text-slate-800 mb-3 flex items-center gap-2">
+                  <Package size={15} className="text-indigo-600" />
+                  Danh sách mặt hàng
+                </h4>
+                <div className="border rounded-xl overflow-hidden border-slate-200/80 max-h-60 overflow-y-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-slate-50 text-slate-500 sticky top-0">
+                      <tr className="text-left">
+                        <th className="px-4 py-2.5 text-xs font-semibold">
+                          Sản phẩm
+                        </th>
+                        <th className="px-4 py-2.5 text-xs font-semibold">
+                          Mã SKU
+                        </th>
+                        <th className="px-4 py-2.5 text-right text-xs font-semibold">
+                          Số lượng
+                        </th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {selectedReceipt.raw?.details?.length > 0 ? (
+                        selectedReceipt.raw.details.map(
+                          (item: any, idx: number) => (
+                            <tr key={idx} className="hover:bg-slate-50/50">
+                              <td className="px-4 py-3 font-medium text-slate-800">
+                                {item.productName || "—"}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-xs text-slate-400">
+                                {item.productSKU || "—"}
+                              </td>
+                              <td className="px-4 py-3 text-right font-semibold text-indigo-600">
+                                {Number(item.quantity || 0).toLocaleString(
+                                  "vi-VN",
+                                )}
+                              </td>
+                            </tr>
+                          ),
+                        )
+                      ) : (
+                        <tr>
+                          <td
+                            colSpan={3}
+                            className="text-center py-8 text-slate-400 text-xs"
+                          >
+                            Không có dữ liệu mặt hàng chi tiết
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t bg-gray-50 flex items-center justify-between gap-4">
-              <div className="flex gap-2 flex-1">
-                <button
-                  onClick={openDeliverySuccess}
-                  disabled={!isApproved}
-                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all ${
-                    isApproved
-                      ? "bg-green-600 hover:bg-green-700 active:scale-95"
-                      : "bg-gray-300 cursor-not-allowed"
-                  }`}
-                >
-                  <CheckCircle size={16} />
-                  Giao thành công
-                </button>
-
-                <button
-                  onClick={openDeliveryFailed}
-                  disabled={!isApproved}
-                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all ${
-                    isApproved
-                      ? "bg-red-600 hover:bg-red-700 active:scale-95"
-                      : "bg-gray-300 cursor-not-allowed"
-                  }`}
-                >
-                  <XCircle size={16} />
-                  Giao thất bại
-                </button>
-              </div>
-
-              {!isApproved && (
-                <p className="text-xs text-gray-400 italic">
-                  Chỉ phiếu trạng thái{" "}
-                  <span className="font-semibold text-yellow-600">
-                    Chấp nhận
-                  </span>{" "}
-                  mới có thể cập nhật giao hàng
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3">
+              {isApproved ? (
+                <div className="flex items-center gap-2.5">
+                  <button
+                    onClick={openDeliverySuccess}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-emerald-600 hover:bg-emerald-700 text-white transition-colors"
+                  >
+                    <CheckCircle size={15} />
+                    Xác nhận giao thành công
+                  </button>
+                  <button
+                    onClick={openDeliveryFailed}
+                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium text-red-600 bg-white border border-red-200 hover:bg-red-50 transition-colors"
+                  >
+                    <XCircle size={15} />
+                    Báo giao thất bại
+                  </button>
+                </div>
+              ) : (
+                <p className="text-xs text-slate-400">
+                  Chỉ phiếu ở trạng thái{" "}
+                  <span className="font-medium text-blue-600">Đã duyệt</span>{" "}
+                  mới có thể cập nhật kết quả giao nhận.
                 </p>
               )}
 
               <button
                 onClick={() => setSelectedReceipt(null)}
-                className="px-6 py-2 text-sm font-bold text-gray-500 hover:bg-gray-200 rounded-xl ml-auto"
+                className="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl ml-auto"
               >
                 Đóng
               </button>
@@ -612,7 +634,6 @@ export default function ReceiptHistory() {
         </div>
       )}
 
-      {/* MODAL GIAO THÀNH CÔNG */}
       {showSuccessModal && selectedReceipt && (
         <DeliverySuccessModal
           receiptId={selectedReceipt.id}
@@ -628,7 +649,6 @@ export default function ReceiptHistory() {
         />
       )}
 
-      {/* MODAL GIAO THẤT BẠI */}
       {showFailedModal && selectedReceipt && (
         <DeliveryFailedModal
           receiptId={selectedReceipt.id}

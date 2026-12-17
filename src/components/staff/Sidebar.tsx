@@ -1,3 +1,4 @@
+import { useNavigate } from "react-router-dom";
 import { useAuthStore } from "../../store/authStore";
 import {
   LayoutDashboard,
@@ -6,130 +7,154 @@ import {
   Boxes,
   History,
   BellRing,
+  LogOut,
 } from "lucide-react";
-
-type MenuType =
-  | "dashboard"
-  | "import-receipt"
-  | "export-receipt"
-  | "inventory-tracking"
-  | "receipt-history"
-  | "stock-alerts";
+import type { StaffMenuType } from "../../pages/Staff";
 
 interface SidebarProps {
-  activeMenu: MenuType;
-  onMenuChange: (menu: MenuType) => void;
+  activeMenu: StaffMenuType;
+  onMenuChange: (menu: StaffMenuType) => void;
 }
 
-interface MenuItem {
-  key: MenuType;
+interface MenuGroup {
   label: string;
-  icon: React.ReactNode;
-  badge?: number;
+  items: { key: StaffMenuType; label: string; icon: React.ReactNode }[];
 }
 
-const menuItems: MenuItem[] = [
+const menuGroups: MenuGroup[] = [
   {
-    key: "dashboard",
     label: "Tổng quan",
-    icon: <LayoutDashboard size={16} />,
+    items: [
+      {
+        key: "dashboard",
+        label: "Tổng quan",
+        icon: <LayoutDashboard size={18} />,
+      },
+    ],
   },
   {
-    key: "import-receipt",
-    label: "Lập phiếu nhập kho",
-    icon: <ClipboardPlus size={16} />,
+    label: "Nghiệp vụ kho",
+    items: [
+      {
+        key: "import-receipt",
+        label: "Lập phiếu nhập",
+        icon: <ClipboardPlus size={18} />,
+      },
+      {
+        key: "export-receipt",
+        label: "Lập phiếu xuất",
+        icon: <ClipboardMinus size={18} />,
+      },
+      {
+        key: "receipt-history",
+        label: "Lịch sử phiếu",
+        icon: <History size={18} />,
+      },
+    ],
   },
   {
-    key: "export-receipt",
-    label: "Lập phiếu xuất kho",
-    icon: <ClipboardMinus size={16} />,
-  },
-  {
-    key: "inventory-tracking",
-    label: "Theo dõi tồn kho",
-    icon: <Boxes size={16} />,
-  },
-  {
-    key: "receipt-history",
-    label: "Lịch sử phiếu",
-    icon: <History size={16} />,
-  },
-  {
-    key: "stock-alerts",
-    label: "Thông báo hàng tồn kho",
-    icon: <BellRing size={16} />,
+    label: "Giám sát tồn kho",
+    items: [
+      {
+        key: "inventory-tracking",
+        label: "Theo dõi tồn kho",
+        icon: <Boxes size={18} />,
+      },
+      {
+        key: "stock-alerts",
+        label: "Cảnh báo tồn kho",
+        icon: <BellRing size={18} />,
+      },
+    ],
   },
 ];
 
 export default function Sidebar({ activeMenu, onMenuChange }: SidebarProps) {
-  // Lấy username trực tiếp từ Zustand store
-  const { user } = useAuthStore();
+  const { user, logout } = useAuthStore();
+  const navigate = useNavigate();
 
-  const displayName = user?.username || "Người dùng";
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
+
+  const displayName = user?.username || "Nhân viên";
+  const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
-    <div className="w-60 bg-white shadow-md flex flex-col shrink-0 h-screen">
-      {/* Brand */}
-      <div className="px-5 py-4 border-b border-gray-100">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-indigo-700 flex items-center justify-center">
-            <Boxes size={16} className="text-indigo-100" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-gray-800">
-              SmartWarehouse
-            </p>
-            <p className="text-xs text-gray-400">Nhân viên kho</p>
-          </div>
+    <aside className="w-64 bg-white border-r border-slate-200/80 flex flex-col shrink-0 h-screen">
+      {/* Thương hiệu */}
+      <div className="h-16 px-5 border-b border-slate-100 flex items-center gap-3 shrink-0">
+        <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-sm shadow-indigo-600/20 shrink-0">
+          <Boxes size={18} className="text-white" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-sm font-bold text-slate-900 tracking-tight truncate">
+            SmartWarehouse
+          </p>
+          <p className="text-xs text-slate-400 truncate">Nhân viên kho</p>
         </div>
       </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider px-2 mb-2">
-          Chức năng
-        </p>
-        {menuItems.map((item) => (
-          <button
-            key={item.key}
-            onClick={() => onMenuChange(item.key)}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${
-              activeMenu === item.key
-                ? "bg-indigo-50 text-indigo-700 font-medium"
-                : "text-gray-600 hover:bg-gray-50 hover:text-gray-800"
-            }`}
-          >
-            <span
-              className={`shrink-0 ${
-                activeMenu === item.key ? "text-indigo-600" : "text-gray-400"
-              }`}
-            >
-              {item.icon}
-            </span>
-            <span className="flex-1 text-left">{item.label}</span>
-            {item.badge !== undefined && (
-              <span className="ml-auto bg-red-500 text-white text-xs font-medium px-1.5 py-0.5 rounded-full">
-                {item.badge}
-              </span>
-            )}
-          </button>
+      {/* Điều hướng */}
+      <nav className="flex-1 px-3 py-5 overflow-y-auto space-y-6">
+        {menuGroups.map((group) => (
+          <div key={group.label}>
+            <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider px-3 mb-2">
+              {group.label}
+            </p>
+            <div className="space-y-1">
+              {group.items.map((item) => {
+                const isActive = activeMenu === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => onMenuChange(item.key)}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition-colors ${
+                      isActive
+                        ? "bg-indigo-50 text-indigo-700 font-semibold"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium"
+                    }`}
+                  >
+                    <span
+                      className={`shrink-0 ${
+                        isActive ? "text-indigo-600" : "text-slate-400"
+                      }`}
+                    >
+                      {item.icon}
+                    </span>
+                    <span className="flex-1 text-left truncate">
+                      {item.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
       </nav>
 
-      {/* User info - LẤY TỪ ZUSTAND STORE */}
-      <div className="px-3 py-3 border-t border-gray-100">
-        <div className="flex items-center gap-3 px-2 py-2 rounded-lg bg-gray-50">
-          <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white text-xs font-semibold shrink-0">
-            NV
+      {/* Thông tin người dùng */}
+      <div className="p-3 border-t border-slate-100 shrink-0">
+        <div className="flex items-center gap-3 px-2.5 py-2 rounded-xl bg-slate-50/80 border border-slate-100">
+          <div className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white text-xs font-semibold shrink-0">
+            {initials}
           </div>
-          <div className="overflow-hidden">
-            <p className="text-xs font-medium text-gray-800 truncate">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-slate-800 truncate">
               {displayName}
             </p>
-            <p className="text-xs text-gray-400">Nhân viên kho</p>
+            <p className="text-[11px] text-slate-400 truncate">Nhân viên kho</p>
           </div>
+          <button
+            onClick={handleLogout}
+            className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            title="Đăng xuất"
+          >
+            <LogOut size={15} />
+          </button>
         </div>
       </div>
-    </div>
+    </aside>
   );
 }

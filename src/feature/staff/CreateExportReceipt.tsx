@@ -8,7 +8,7 @@ import { useAuthStore } from "../../store/authStore";
 
 interface ExportItem {
   id: number;
-  productId: string; // UUID string
+  productId: string;
   stock: number;
   quantity: number;
 }
@@ -28,7 +28,6 @@ export default function CreateExportReceipt() {
   ]);
   const [submitting, setSubmitting] = useState(false);
 
-  // Tải danh sách kho khi mount
   useEffect(() => {
     const fetchWarehouses = async () => {
       try {
@@ -36,7 +35,7 @@ export default function CreateExportReceipt() {
         const all: any[] = wRes.data || wRes;
         setWarehouses(all.filter((w) => w.isActive === true));
       } catch (err) {
-        console.error("Lỗi tải kho:", err);
+        console.error("Lỗi tải danh sách kho:", err);
       } finally {
         setLoadingDropdowns(false);
       }
@@ -44,7 +43,6 @@ export default function CreateExportReceipt() {
     fetchWarehouses();
   }, []);
 
-  // Khi warehouseId thay đổi → load sản phẩm thuộc kho đó
   useEffect(() => {
     if (!warehouseId) {
       setProducts([]);
@@ -66,17 +64,15 @@ export default function CreateExportReceipt() {
     fetchProductsByWarehouse();
   }, [warehouseId]);
 
-  // Reset items khi đổi kho
   useEffect(() => {
     if (warehouseId) {
       setItems([{ id: Date.now(), productId: "", stock: 0, quantity: 1 }]);
     }
   }, [warehouseId]);
 
-  // Khi chọn sản phẩm → lấy tồn kho
   const handleProductChange = async (rowId: number, productId: string) => {
     updateItem(rowId, "productId", productId);
-    updateItem(rowId, "stock", 0); // reset stock trước khi gọi API
+    updateItem(rowId, "stock", 0);
 
     if (!productId || !warehouseId) return;
 
@@ -131,23 +127,24 @@ export default function CreateExportReceipt() {
 
   const handleSubmit = async () => {
     if (!warehouseId) {
-      alert("❌ Vui lòng chọn kho xuất");
+      alert("Vui lòng chọn kho xuất.");
       return;
     }
     if (items.some((i) => !i.productId || i.quantity <= 0)) {
-      alert("❌ Vui lòng điền đầy đủ thông tin hàng hóa");
+      alert("Vui lòng chọn sản phẩm và nhập số lượng xuất hợp lệ.");
       return;
     }
     if (hasOverflow) {
-      alert("❌ Số lượng xuất vượt quá tồn kho. Vui lòng kiểm tra lại!");
+      alert("Số lượng xuất đang vượt quá tồn kho hiện tại. Vui lòng kiểm tra lại.");
       return;
     }
 
     setSubmitting(true);
     try {
+      const code = generateExportCode();
       await exportApi.createExport({
         userId: user?.id,
-        Code: generateExportCode(),
+        Code: code,
         warehouseId: Number(warehouseId),
         description: description.trim(),
         status: "Pending",
@@ -157,15 +154,14 @@ export default function CreateExportReceipt() {
         })),
       });
 
-      alert("✅ Lập phiếu xuất kho thành công!");
+      alert(`Đã lập phiếu xuất kho thành công. Mã phiếu: ${code}`);
 
-      // Reset form
       setWarehouseId("");
       setDescription("");
       setProducts([]);
       setItems([{ id: Date.now(), productId: "", stock: 0, quantity: 1 }]);
     } catch (err: any) {
-      alert("❌ " + (err.response?.data || "Lỗi khi tạo phiếu xuất"));
+      alert(err.response?.data || "Không thể tạo phiếu xuất kho.");
     } finally {
       setSubmitting(false);
     }
@@ -173,83 +169,61 @@ export default function CreateExportReceipt() {
 
   if (loadingDropdowns) {
     return (
-      <div className="flex justify-center py-12 text-gray-400">
+      <div className="flex items-center justify-center py-20 text-sm text-slate-400">
+        <div className="w-5 h-5 border-2 border-slate-200 border-t-indigo-600 rounded-full animate-spin mr-3" />
         Đang tải dữ liệu...
       </div>
     );
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800">
-            Lập phiếu xuất kho
-          </h2>
-          <p className="text-sm text-gray-400">
-            Người lập:{" "}
-            <span className="font-medium text-gray-600">{user?.username}</span>
-          </p>
-        </div>
-        <button
-          onClick={handleSubmit}
-          disabled={submitting || hasOverflow}
-          className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white text-sm font-medium rounded-xl hover:bg-indigo-700 disabled:opacity-60 transition-colors"
-        >
-          <Save size={16} />
-          {submitting ? "Đang lưu..." : "Lưu phiếu xuất"}
-        </button>
-      </div>
-
-      {/* Cảnh báo tồn kho */}
+    <div className="max-w-4xl mx-auto space-y-5">
       {hasOverflow && (
-        <div className="flex items-center gap-2 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-700 text-sm">
+        <div className="flex items-center gap-2.5 px-4 py-3 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm">
           <AlertTriangle size={16} className="shrink-0" />
-          Số lượng xuất vượt quá tồn kho. Vui lòng kiểm tra lại trước khi lưu.
+          <span>
+            Số lượng xuất vượt quá tồn kho khả dụng. Vui lòng điều chỉnh trước khi
+            gửi phiếu.
+          </span>
         </div>
       )}
 
-      {/* Thông tin phiếu */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6">
-        <h3 className="text-base font-semibold text-gray-700 mb-5">
-          Thông tin phiếu xuất
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">
-              Người lập
-            </label>
-            <input
-              type="text"
-              value={user?.username || ""}
-              readOnly
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500 cursor-not-allowed"
-            />
+      {/* Thông tin phiếu xuất */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+          <h3 className="text-sm font-semibold text-slate-800">
+            Thông tin phiếu xuất
+          </h3>
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="px-2.5 py-1 bg-slate-50 border border-slate-200/70 rounded-lg text-slate-500">
+              Người lập:{" "}
+              <strong className="text-slate-700 font-medium">
+                {user?.username || "—"}
+              </strong>
+            </span>
+            <span className="px-2.5 py-1 bg-slate-50 border border-slate-200/70 rounded-lg text-slate-500">
+              Ngày lập:{" "}
+              <strong className="text-slate-700 font-medium">
+                {new Date().toLocaleDateString("vi-VN")}
+              </strong>
+            </span>
+            <span className="px-2.5 py-1 bg-indigo-50 text-indigo-700 rounded-lg font-medium">
+              Chờ duyệt
+            </span>
           </div>
+        </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">
-              Ngày lập
-            </label>
-            <input
-              type="text"
-              value={new Date().toLocaleDateString("vi-VN")}
-              readOnly
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl bg-gray-50 text-gray-500 cursor-not-allowed"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-600">
               Kho xuất <span className="text-red-500">*</span>
             </label>
             <select
               value={warehouseId}
               onChange={(e) => setWarehouseId(e.target.value)}
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
+              className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none"
             >
-              <option value="">-- Chọn kho --</option>
+              <option value="">-- Chọn kho xuất --</option>
               {warehouses.map((w: any) => (
                 <option key={w.id} value={w.id}>
                   {w.name || w.warehouseName}
@@ -258,64 +232,65 @@ export default function CreateExportReceipt() {
             </select>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-medium text-gray-500">Mô tả</label>
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-600">
+              Ghi chú / Lý do xuất
+            </label>
             <input
               type="text"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Nhập mô tả phiếu xuất..."
-              className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300"
+              placeholder="Ví dụ: Xuất giao đơn hàng, điều chuyển kho..."
+              className="w-full px-3.5 py-2.5 text-sm border border-slate-200 rounded-xl bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none"
             />
           </div>
         </div>
       </div>
 
-      {/* Danh sách hàng hóa */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-6">
-        <h3 className="text-base font-semibold text-gray-700 mb-5">
+      {/* Danh sách hàng hóa xuất */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <h3 className="text-sm font-semibold text-slate-800 mb-4">
           Danh sách hàng hóa xuất
         </h3>
 
-        {!warehouseId && (
-          <div className="mb-4 px-4 py-3 bg-amber-50 border border-amber-200 rounded-xl text-sm text-amber-700">
-            ⚠️ Vui lòng chọn kho xuất để tải danh sách sản phẩm
+        {!warehouseId ? (
+          <div className="px-4 py-3.5 bg-amber-50/70 border border-amber-200/80 rounded-xl text-sm text-amber-800 flex items-center gap-2.5">
+            <AlertTriangle size={16} className="text-amber-600 shrink-0" />
+            <span>Vui lòng chọn kho xuất ở trên để tải danh sách sản phẩm.</span>
           </div>
-        )}
-
-        {warehouseId && (
+        ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto rounded-xl border border-slate-200/80">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-gray-100">
-                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4">
+                  <tr className="bg-slate-50/80 border-b border-slate-100">
+                    <th className="text-left text-xs font-semibold text-slate-500 px-4 py-3">
                       Sản phẩm
                     </th>
-                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-28">
-                      Tồn kho
+                    <th className="text-center text-xs font-semibold text-slate-500 px-4 py-3 w-32">
+                      Tồn khả dụng
                     </th>
-                    <th className="text-left text-xs font-medium text-gray-400 pb-3 pr-4 w-28">
+                    <th className="text-center text-xs font-semibold text-slate-500 px-4 py-3 w-36">
                       Số lượng xuất
                     </th>
-                    <th className="pb-3 w-10"></th>
+                    <th className="px-3 py-3 w-12" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-slate-100">
                   {items.map((item) => {
                     const overflow =
                       item.stock > 0 && item.quantity > item.stock;
 
                     return (
                       <tr key={item.id}>
-                        <td className="py-3 pr-4">
+                        <td className="px-4 py-3">
                           <select
                             value={item.productId}
                             onChange={(e) =>
                               handleProductChange(item.id, e.target.value)
                             }
                             disabled={loadingProducts}
-                            className="w-full px-3 py-2 text-sm border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-300 disabled:bg-gray-50 disabled:text-gray-400"
+                            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 outline-none disabled:bg-slate-50 disabled:text-slate-400"
                           >
                             <option value="">
                               {loadingProducts
@@ -329,19 +304,18 @@ export default function CreateExportReceipt() {
                             ))}
                           </select>
                         </td>
-                        <td className="py-3 pr-4">
-                          <input
-                            type="number"
-                            value={item.stock}
-                            readOnly
-                            className={`w-full px-3 py-2 text-sm border rounded-xl bg-gray-50 ${
-                              item.stock === 0
-                                ? "text-red-400 border-red-200"
-                                : "text-gray-500 border-gray-200"
+                        <td className="px-4 py-3 text-center">
+                          <span
+                            className={`inline-block px-3 py-1.5 rounded-lg text-xs font-semibold ${
+                              item.productId && item.stock === 0
+                                ? "bg-red-50 text-red-600"
+                                : "bg-slate-50 text-slate-600"
                             }`}
-                          />
+                          >
+                            {item.stock.toLocaleString("vi-VN")}
+                          </span>
                         </td>
-                        <td className="py-3 pr-4">
+                        <td className="px-4 py-3">
                           <input
                             type="number"
                             min={1}
@@ -353,20 +327,21 @@ export default function CreateExportReceipt() {
                                 Number(e.target.value),
                               )
                             }
-                            className={`w-full px-3 py-2 text-sm border rounded-xl focus:ring-2 focus:ring-indigo-300 ${
+                            className={`w-full px-3 py-2 text-sm border rounded-xl outline-none text-center focus:ring-4 ${
                               overflow
-                                ? "border-red-300 bg-red-50 text-red-600"
-                                : ""
+                                ? "border-red-300 bg-red-50 text-red-600 focus:ring-red-500/10"
+                                : "border-slate-200 focus:border-indigo-500 focus:ring-indigo-500/10"
                             }`}
                           />
                         </td>
-                        <td className="py-3">
+                        <td className="px-3 py-3 text-center">
                           <button
                             onClick={() => removeRow(item.id)}
                             disabled={items.length === 1}
-                            className="p-2 rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 disabled:cursor-not-allowed"
+                            className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                            title="Xóa dòng"
                           >
-                            <Trash2 size={16} />
+                            <Trash2 size={15} />
                           </button>
                         </td>
                       </tr>
@@ -379,10 +354,22 @@ export default function CreateExportReceipt() {
             <button
               onClick={addRow}
               disabled={loadingProducts || !warehouseId}
-              className="mt-4 w-full flex items-center justify-center gap-2 py-3 border border-dashed border-gray-300 rounded-xl text-sm text-gray-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors disabled:opacity-40"
+              className="mt-3 w-full flex items-center justify-center gap-1.5 py-2.5 border border-dashed border-slate-300 rounded-xl text-sm text-slate-500 hover:border-indigo-400 hover:text-indigo-600 hover:bg-indigo-50/40 transition-colors disabled:opacity-40"
             >
-              <Plus size={16} /> Thêm dòng hàng hóa
+              <Plus size={15} />
+              Thêm dòng sản phẩm
             </button>
+
+            <div className="mt-6 pt-5 border-t border-slate-100 flex justify-end">
+              <button
+                onClick={handleSubmit}
+                disabled={submitting || hasOverflow}
+                className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-60 shadow-sm transition-colors"
+              >
+                <Save size={16} />
+                {submitting ? "Đang gửi phiếu..." : "Gửi phiếu xuất kho"}
+              </button>
+            </div>
           </>
         )}
       </div>
