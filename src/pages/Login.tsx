@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Boxes, Eye, EyeOff, Lock, User, AlertCircle, ShieldCheck, BarChart3, ClipboardList } from "lucide-react";
+import { Eye, EyeOff, Lock, User, AlertCircle, ShieldCheck, BarChart3, ClipboardList } from "lucide-react";
 import { useAuthStore } from "../store/authStore";
+import BrandLogo from "../components/BrandLogo";
 
 export default function Login() {
   const [username, setUsername] = useState<string>("");
@@ -46,9 +47,7 @@ export default function Login() {
 
         {/* Thương hiệu */}
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-950/40">
-            <Boxes size={22} className="text-white" />
-          </div>
+          <BrandLogo size={42} variant="blue" className="shadow-lg shadow-blue-950/40 rounded-xl" />
           <div>
             <p className="text-lg font-bold tracking-tight">SmartWarehouse</p>
             <p className="text-xs text-slate-400">Hệ thống quản lý kho hàng</p>
@@ -98,9 +97,7 @@ export default function Login() {
         <div className="w-full max-w-md mx-auto">
           {/* Logo mobile */}
           <div className="lg:hidden flex items-center gap-2.5 mb-8">
-            <div className="w-9 h-9 bg-blue-600 rounded-xl flex items-center justify-center">
-              <Boxes size={20} className="text-white" />
-            </div>
+            <BrandLogo size={36} variant="blue" />
             <div>
               <span className="font-bold text-lg text-slate-900">SmartWarehouse</span>
               <p className="text-xs text-slate-500">Hệ thống quản lý kho</p>

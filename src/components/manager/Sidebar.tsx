@@ -11,6 +11,7 @@ import {
 import { useAuthStore } from "../../store/authStore";
 import { useNavigate } from "react-router-dom";
 import type { ManagerMenuType } from "../../pages/Manager";
+import BrandLogo from "../BrandLogo";
 
 interface SidebarProps {
   activeMenu: ManagerMenuType;
@@ -76,9 +77,7 @@ export default function Sidebar({ activeMenu, onMenuChange }: SidebarProps) {
     <aside className="w-64 bg-white border-r border-slate-200/80 flex flex-col shrink-0 h-screen">
       {/* Thương hiệu */}
       <div className="h-16 px-5 border-b border-slate-100 flex items-center gap-3 shrink-0">
-        <div className="w-9 h-9 rounded-xl bg-violet-600 flex items-center justify-center shadow-sm shadow-violet-600/20 shrink-0">
-          <Boxes size={18} className="text-white" />
-        </div>
+        <BrandLogo size={36} variant="violet" />
         <div className="min-w-0">
           <p className="text-sm font-bold text-slate-900 tracking-tight truncate">
             SmartWarehouse

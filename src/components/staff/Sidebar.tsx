@@ -10,6 +10,7 @@ import {
   LogOut,
 } from "lucide-react";
 import type { StaffMenuType } from "../../pages/Staff";
+import BrandLogo from "../BrandLogo";
 
 interface SidebarProps {
   activeMenu: StaffMenuType;
@@ -85,9 +86,7 @@ export default function Sidebar({ activeMenu, onMenuChange }: SidebarProps) {
     <aside className="w-64 bg-white border-r border-slate-200/80 flex flex-col shrink-0 h-screen">
       {/* Thương hiệu */}
       <div className="h-16 px-5 border-b border-slate-100 flex items-center gap-3 shrink-0">
-        <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center shadow-sm shadow-indigo-600/20 shrink-0">
-          <Boxes size={18} className="text-white" />
-        </div>
+        <BrandLogo size={36} variant="indigo" />
         <div className="min-w-0">
           <p className="text-sm font-bold text-slate-900 tracking-tight truncate">
             SmartWarehouse
